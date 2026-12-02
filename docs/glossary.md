@@ -4,9 +4,13 @@
 |---|---|
 | ADR | Architecture Decision Record: a short document recording one decision, the options considered and the consequences. |
 | CI/CD | Continuous Integration / Continuous Delivery: automatically test every change, and automatically deploy changes that pass. |
+| Dependency injection | Passing in things a function depends on (the clock, an LLM client, a database) instead of creating them inside it, so tests can supply fakes. |
+| Fixture (pytest) | A ready-made helper pytest passes to a test that names it as a parameter, e.g. `caplog` captures log output. |
 | FDE | Forward Deployed Engineer: an engineer who works with a customer to turn their problem into a deployed solution. |
 | IaC | Infrastructure as Code: cloud resources defined in files (e.g. Terraform) and created by tooling, not by clicking in the portal. |
 | LLM | Large Language Model, e.g. GPT or Claude models. |
 | MCP | Model Context Protocol: an open standard for exposing tools and data to AI agents. |
+| Type narrowing | After a check like `if x is None: return`, the type checker knows `x` can't be `None` below it. |
 | OIDC | OpenID Connect. Used here so GitHub Actions can sign in to Azure without a stored secret. |
+| Permanent vs temporary failure | Temporary (429 rate-limited, 503 unavailable): retry with backoff. Permanent (invalid input, content filter): don't retry; record it for review. |
 | RAG | Retrieval-Augmented Generation: fetch relevant documents first, then have the LLM answer using them. |
