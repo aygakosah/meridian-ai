@@ -4,12 +4,12 @@ Current week: 0 (pre-start) | Phase: 0 – Setup | Mode: teach
 ## This week (Week 0: 2–6 Dec 2026, setup + primer)
 - [x] Install `uv` 0.13.12, Azure CLI 2.94.0, Terraform 1.17.2, GitHub CLI 2.106.0 (2026-12-02)
 - [ ] `make`: winget download failed (0x80072f0d, certificate error on SourceForge). Not needed until Week 2; fallback = `uv run` task scripts
-- [ ] Start Docker Desktop; `docker run --rm hello-world` prints "Hello from Docker!"
+- [x] Docker Desktop running; `hello-world` container works (2026-12-02)
 - [x] Azure **budget** `meridian-monthly`: 50 **USD**/month (≈ £39) at billing-account scope covering the Pay-As-You-Go subscription; alerts actual 50/80/100% + forecast 100% (2026-12-02)
 - [x] `az login` (tenant `gideonakosah37.onmicrosoft.com`, default = Pay-As-You-Go sub, no spending limit) and `gh auth login` (2026-12-02)
 - Note: a second **Free Trial** subscription exists (spending limit on, 30-day credit). Not used for the programme; optional sandbox until its credit expires.
-- [ ] `git init`, first commit of this skeleton (`chore: initial skeleton`), create private GitHub repo `meridian-ai` and push
-- [ ] Primer A (≈3 h): Python type hints, functions, classes, `pytest` — write `tests/test_primer.py` with 3 passing tests
+- [x] `git init`, first commit `a27bf94`, private repo `aygakosah/meridian-ai` created and pushed (2026-12-02)
+- [x] Primer A: type hints, dataclasses, pytest, mypy strict, ruff, `primer/shipping.py` + 13 tests green (2026-12-02). Learner asked to move faster on fundamentals → Claude fast-tracks generic Python/tooling and explains it; learner still writes core AI logic first.
 - [ ] Primer B (≈2 h): Git branch → commit → push → PR → merge on GitHub (one tiny PR)
 - [ ] Primer C (≈2 h): what an HTTP API is; run a "hello" FastAPI app locally with `uv run`
 - [ ] Primer D (≈1 h): `async`/`await` in 20 lines; why web servers use it
@@ -71,6 +71,7 @@ Accounts still needed: Azure budget alert (Week 0); Dynamics 365 trial (start ~W
 ## Quiz log
 | Date | Topic | Score | Weak spots |
 |---|---|---|---|
+| 2026-12-02 | Primer A check (DI, exception handling, batch failure) | 2.5/3 | Bare `except` risks: hides real bugs, catches BaseException (Ctrl+C). Strong: dependency injection |
 
 ## Weak spots to revisit
 - (Baseline from Session 0) Python typing/async/testing, HTTP APIs, Docker, CI/CD, IaC, LLM APIs.
