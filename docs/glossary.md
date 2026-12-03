@@ -3,10 +3,12 @@
 | Term | Meaning |
 |---|---|
 | ADR | Architecture Decision Record: a short document recording one decision, the options considered and the consequences. |
+| async / await | Lets one program wait on many slow I/O calls (network, LLM, database) at once instead of one after another. `asyncio.gather` runs them concurrently. |
 | CI/CD | Continuous Integration / Continuous Delivery: automatically test every change, and automatically deploy changes that pass. |
 | Dependency injection | Passing in things a function depends on (the clock, an LLM client, a database) instead of creating them inside it, so tests can supply fakes. |
 | Fixture (pytest) | A ready-made helper pytest passes to a test that names it as a parameter, e.g. `caplog` captures log output. |
 | FDE | Forward Deployed Engineer: an engineer who works with a customer to turn their problem into a deployed solution. |
+| HTTP status codes | 200 OK · 422 input failed validation · 429 rate-limited · 500 server bug · 503 temporarily unavailable. |
 | IaC | Infrastructure as Code: cloud resources defined in files (e.g. Terraform) and created by tooling, not by clicking in the portal. |
 | LLM | Large Language Model, e.g. GPT or Claude models. |
 | MCP | Model Context Protocol: an open standard for exposing tools and data to AI agents. |

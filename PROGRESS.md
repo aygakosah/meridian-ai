@@ -1,7 +1,18 @@
 # Progress
-Current week: 0 (pre-start) | Phase: 0 – Setup | Mode: teach
+Current week: 1 (started early, 3 Dec) | Phase: 1 – Foundations | Mode: teach (fast on fundamentals)
 
-## This week (Week 0: 2–6 Dec 2026, setup + primer)
+## This week (Week 1: 7–13 Dec, walking skeleton, local)
+Cert link: AI-103 "Plan and manage an Azure AI solution".
+- [x] Discovery: Priya (interview 7/10) + Tom (interview 7.5/10) → `docs/field/discovery-01.md` v2 (Claude wrote it as a model answer at the learner's request) (2026-12-03). Weak spots: acknowledging stakeholder fears, accurate play-back, asking for shadowing/data samples, dated next steps → `docs/field/discovery-01.md` (who, current process, pain with numbers, data/systems, constraints, success criteria, risks, next steps)
+- [x] Use-case scoring → `docs/product/use-case-scoring.md` (2026-12-03). Learner set weights (V30/F20/D20/R20/C10) and scored #1–#2; Claude scored #3–#8. Early warning scored highest (3.70); **learner chose option C**: knowledge assistant first (builds the platform) + groundwork for #2/#4 in parallel. Lesson: scores inform, dependencies and sequencing decide
+- [ ] Foundry resource + one small model deployment, created by hand (bootstrap only; moves into Terraform in Week 2); cost noted
+- [ ] `services/knowledge`: FastAPI `/health` + `/ask` calling the Foundry model with Entra ID auth (no API keys); versioned system prompt in `agents/prompts/`; tests with a fake model client
+- [ ] Dockerfile; `docker run` serves `/ask` locally
+- [ ] `.github/workflows/ci.yml`: ruff + mypy + pytest on every PR; required to pass before merge
+- [ ] gitleaks pre-commit hook
+- **Done when:** `/ask` answers from a Foundry model inside a Docker container on your machine; CI blocks a PR with a failing test; discovery note + scoring matrix merged; tagged `v0.1.0`.
+
+## Week 0 (2–6 Dec 2026, setup + primer)
 - [x] Install `uv` 0.13.12, Azure CLI 2.94.0, Terraform 1.17.2, GitHub CLI 2.106.0 (2026-12-02)
 - [ ] `make`: winget download failed (0x80072f0d, certificate error on SourceForge). Not needed until Week 2; fallback = `uv run` task scripts
 - [x] Docker Desktop running; `hello-world` container works (2026-12-02)
@@ -10,9 +21,8 @@ Current week: 0 (pre-start) | Phase: 0 – Setup | Mode: teach
 - Note: a second **Free Trial** subscription exists (spending limit on, 30-day credit). Not used for the programme; optional sandbox until its credit expires.
 - [x] `git init`, first commit `a27bf94`, private repo `aygakosah/meridian-ai` created and pushed (2026-12-02)
 - [x] Primer A: type hints, dataclasses, pytest, mypy strict, ruff, `primer/shipping.py` + 13 tests green (2026-12-02). Learner asked to move faster on fundamentals → Claude fast-tracks generic Python/tooling and explains it; learner still writes core AI logic first.
-- [ ] Primer B (≈2 h): Git branch → commit → push → PR → merge on GitHub (one tiny PR)
-- [ ] Primer C (≈2 h): what an HTTP API is; run a "hello" FastAPI app locally with `uv run`
-- [ ] Primer D (≈1 h): `async`/`await` in 20 lines; why web servers use it
+- [x] Primer B: branch → commit → push → PR #1 → merged (`0d767f3`, 2026-12-02). Repo set to squash-merge + auto-delete branches.
+- [ ] Primer C+D (fast mode): `primer/api.py` FastAPI app (`/health`, `/shipments/late`, `/shipments/status` with asyncio.gather) + 4 API tests; 17 tests green. **To finish:** learner runs it locally, tries `/docs`, merges branch `feat/primer-api` via PR
 
 ## Done
 - 2026-12-02: Session 0 — level check, machine check, CLAUDE.md, PROGRESS.md, repo skeleton
@@ -72,6 +82,7 @@ Accounts still needed: Azure budget alert (Week 0); Dynamics 365 trial (start ~W
 | Date | Topic | Score | Weak spots |
 |---|---|---|---|
 | 2026-12-02 | Primer A check (DI, exception handling, batch failure) | 2.5/3 | Bare `except` risks: hides real bugs, catches BaseException (Ctrl+C). Strong: dependency injection |
+| 2026-12-03 | Use-case prioritisation (PM interview, AB-100 readiness) | 2.5/3 | Interview answers stop at the fact; add the stakeholder framing (principle → evidence → reframe for them). Strong: AI readiness (data + org) |
 
 ## Weak spots to revisit
 - (Baseline from Session 0) Python typing/async/testing, HTTP APIs, Docker, CI/CD, IaC, LLM APIs.
