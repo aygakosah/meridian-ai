@@ -5,14 +5,20 @@
 | ADR | Architecture Decision Record: a short document recording one decision, the options considered and the consequences. |
 | async / await | Lets one program wait on many slow I/O calls (network, LLM, database) at once instead of one after another. `asyncio.gather` runs them concurrently. |
 | CI/CD | Continuous Integration / Continuous Delivery: automatically test every change, and automatically deploy changes that pass. |
+| Deployment type (Foundry) | Where prompts are processed. **Standard** = in the deployment's region; **Data Zone** = within a US/EU/APAC zone; **Global Standard** = any Azure region. Affects data residency, price and which models are available. |
 | Dependency injection | Passing in things a function depends on (the clock, an LLM client, a database) instead of creating them inside it, so tests can supply fakes. |
 | Fixture (pytest) | A ready-made helper pytest passes to a test that names it as a parameter, e.g. `caplog` captures log output. |
 | FDE | Forward Deployed Engineer: an engineer who works with a customer to turn their problem into a deployed solution. |
 | HTTP status codes | 200 OK · 422 input failed validation · 429 rate-limited · 500 server bug · 503 temporarily unavailable. |
+| disableLocalAuth | Foundry/Cognitive Services setting that turns API keys off, so only Entra ID tokens work. |
 | IaC | Infrastructure as Code: cloud resources defined in files (e.g. Terraform) and created by tooling, not by clicking in the portal. |
 | LLM | Large Language Model, e.g. GPT or Claude models. |
 | MCP | Model Context Protocol: an open standard for exposing tools and data to AI agents. |
+| Tokens | The units models read and write (about ¾ of an English word). You pay per input and output token; output costs more. |
+| TPM | Tokens per minute: the rate limit (capacity) on a deployment. A ceiling, not a charge. |
+| TTFT / TTLT | Time to first token / time to last token. TTFT is how fast a response *feels*; TTLT grows with answer length. |
 | Type narrowing | After a check like `if x is None: return`, the type checker knows `x` can't be `None` below it. |
 | OIDC | OpenID Connect. Used here so GitHub Actions can sign in to Azure without a stored secret. |
 | Permanent vs temporary failure | Temporary (429 rate-limited, 503 unavailable): retry with backoff. Permanent (invalid input, content filter): don't retry; record it for review. |
+| RBAC | Role-based access control: permissions granted as roles (e.g. *Cognitive Services OpenAI User*) to an identity at a scope (subscription, resource group, one resource). Least privilege = smallest role at the smallest scope. |
 | RAG | Retrieval-Augmented Generation: fetch relevant documents first, then have the LLM answer using them. |

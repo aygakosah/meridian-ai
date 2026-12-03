@@ -221,7 +221,7 @@ Targets marked *draft* need agreement with the owner named.
 | 8 | How many customer service agents, how many searches a day and how long each? | Aisha Khan |
 | 9 | Which document sets are current, and who owns each one? | Aisha Khan, then the content owners |
 | 10 | Which customers are "key"? Can the account managers maintain the tier field? | Account managers, via Tom |
-| 11 | Are the models we need available with data processed in the UK? | Gideon to check against current Microsoft documentation |
+| 11 | Are the models we need available with data processed in the UK? | **Answered 3 Dec:** only partly. In UK South, regional "Standard" deployments (processing in the UK) exist only for older models (gpt-4.1-mini, gpt-4o, embedding models). Newer models are "Global Standard" only (processing may be outside the UK). gpt-4.1-mini retires 14 Apr 2027. **Decision for Priya: residency vs model currency** (ADR-002) |
 | 12 | Where are Microsoft's written terms on not training on customer data? | Gideon to provide, Helen to review |
 | 13 | Is there any data on how much staff use public AI tools today? | Helen Marsh |
 | 14 | What does the board want to see on 18 March: format and length? | Priya Shah |

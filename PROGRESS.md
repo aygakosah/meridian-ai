@@ -5,7 +5,8 @@ Current week: 1 (started early, 3 Dec) | Phase: 1 – Foundations | Mode: teach 
 Cert link: AI-103 "Plan and manage an Azure AI solution".
 - [x] Discovery: Priya (interview 7/10) + Tom (interview 7.5/10) → `docs/field/discovery-01.md` v2 (Claude wrote it as a model answer at the learner's request) (2026-12-03). Weak spots: acknowledging stakeholder fears, accurate play-back, asking for shadowing/data samples, dated next steps → `docs/field/discovery-01.md` (who, current process, pain with numbers, data/systems, constraints, success criteria, risks, next steps)
 - [x] Use-case scoring → `docs/product/use-case-scoring.md` (2026-12-03). Learner set weights (V30/F20/D20/R20/C10) and scored #1–#2; Claude scored #3–#8. Early warning scored highest (3.70); **learner chose option C**: knowledge assistant first (builds the platform) + groundwork for #2/#4 in parallel. Lesson: scores inform, dependencies and sequencing decide
-- [ ] Foundry resource + one small model deployment, created by hand (bootstrap only; moves into Terraform in Week 2); cost noted
+- [x] Foundry resource `ais-meridian-dev-6600` (AIServices S0, UK South, **API keys disabled**) in `rg-meridian-dev-uks`; deployment `gpt-4.1-mini` 2025-04-14 **Standard (regional, UK processing)**, 10k TPM; learner has *Cognitive Services OpenAI User* on the resource only; first keyless call OK: 39 tokens, TTFT 133 ms (2026-12-03). Created by hand (bootstrap); import into Terraform in Week 2. **Finding:** in UK South only older models (gpt-4.1-mini, gpt-4o) offer regional Standard; newer ones are Global only → ADR-002 trade-off. gpt-4.1-mini retires 14 Apr 2027
+- [x] System prompt `agents/prompts/knowledge-assistant.system.v1.md` (learner draft → reviewed and refined: closed the "typical figure" loophole, role-based routing, placeholders in drafts, rules that can't be overridden) + golden set v0 `evals/golden/knowledge-assistant.v0.jsonl` (9 cases). First manual eval run against the live model: **8/9** (2026-12-03). **Known limitation:** ka-008 repeats health details ("back injury") despite the rule → fix with an output PII/health filter (Week 9), keep the test. Lessons: brittle string graders (curly quotes, wildcards), PowerShell 5.1 UTF-8 decoding, 429 at 10k TPM → retry with backoff
 - [ ] `services/knowledge`: FastAPI `/health` + `/ask` calling the Foundry model with Entra ID auth (no API keys); versioned system prompt in `agents/prompts/`; tests with a fake model client
 - [ ] Dockerfile; `docker run` serves `/ask` locally
 - [ ] `.github/workflows/ci.yml`: ruff + mypy + pytest on every PR; required to pass before merge
@@ -91,6 +92,7 @@ Accounts still needed: Azure budget alert (Week 0); Dynamics 365 trial (start ~W
 | Date | Est. monthly spend | Actions |
 |---|---|---|
 | 2026-12-02 | £0 (nothing deployed, 0 resource groups) | Budget set: $50/month, alerts 50/80/100% + forecast 100% |
+| 2026-12-03 | < £3 expected for Week 1 | Created `rg-meridian-dev-uks`: Foundry resource (no standing cost), gpt-4.1-mini Standard (pay per token, ~$0.44–0.53/M in, ~$1.76–2.11/M out, third-party figures). Nothing idles at a cost |
 
 ## Cert readiness
 - AI-103: 0% (not started). Target: Week 7, with a decision gate in Week 6.
