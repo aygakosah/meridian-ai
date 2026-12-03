@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 
 from services.knowledge.app import cost_usd, create_app
 from services.knowledge.llm import ChatResult, ModelUnavailableError
@@ -118,6 +119,14 @@ def test_ask_logs_usage_but_not_the_question(caplog: pytest.LogCaptureFixture) -
     assert "in=1000 out=500" in caplog.text
     assert "v1" in caplog.text
     assert "QQ123456C" not in caplog.text
+
+
+def test_dev_token_never_printed() -> None:
+    settings = Settings(
+        azure_endpoint="https://example.invalid", dev_access_token=SecretStr("eyJ-secret")
+    )
+    assert "eyJ-secret" not in repr(settings)
+    assert "eyJ-secret" not in str(settings.model_dump())
 
 
 def test_cost_calculation() -> None:

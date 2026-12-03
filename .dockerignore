@@ -1,0 +1,20 @@
+# Keep the build context small and never send secrets into an image
+.git
+.github
+.venv
+**/__pycache__
+.mypy_cache
+.pytest_cache
+.ruff_cache
+.env
+.env.*
+*.pem
+*.key
+tests
+docs
+evals
+data
+infra
+primer
+*.md
+!agents/prompts/*.md

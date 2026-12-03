@@ -3,6 +3,7 @@
 No secrets live here: authentication is Entra ID, so the endpoint is the only address needed.
 """
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -16,6 +17,11 @@ class Settings(BaseSettings):
     prompt_version: int = 1
     timeout_seconds: float = 30.0
     max_output_tokens: int = 800
+
+    # LOCAL DOCKER ONLY. A container can't reuse your Windows `az login`, so you may pass a
+    # short-lived Entra access token (expires in ~1 hour). Never set this in Azure: there the
+    # managed identity is used. SecretStr stops it appearing in logs or error messages.
+    dev_access_token: SecretStr | None = None
 
     # USD per 1M tokens. These are approximate list prices for gpt-4.1-mini; check the Azure
     # pricing page for your region and deployment type, and update them if they differ.

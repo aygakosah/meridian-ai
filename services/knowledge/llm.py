@@ -4,7 +4,9 @@ The app depends on the ChatClient *interface* (a Protocol), so tests can pass a 
 and never call Azure.
 """
 
+import logging
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -15,6 +17,8 @@ from services.knowledge.settings import Settings
 
 # Entra ID scope for Azure OpenAI / Foundry models. Tokens are fetched and refreshed for us.
 TOKEN_SCOPE = "https://cognitiveservices.azure.com/.default"
+
+logger = logging.getLogger("knowledge")
 
 
 class ModelUnavailableError(Exception):
@@ -38,12 +42,21 @@ class FoundryChatClient:
     """Calls a Foundry model deployment via the OpenAI v1 endpoint, keyless."""
 
     def __init__(self, settings: Settings) -> None:
-        self._credential = DefaultAzureCredential()
+        self._credential: DefaultAzureCredential | None = None
         self._deployment = settings.deployment
         self._max_tokens = settings.max_output_tokens
+
+        api_key: str | Callable[[], Awaitable[str]]
+        if settings.dev_access_token is not None:
+            logger.warning("Using KA_DEV_ACCESS_TOKEN: local development only")
+            api_key = settings.dev_access_token.get_secret_value()
+        else:
+            self._credential = DefaultAzureCredential()
+            api_key = get_bearer_token_provider(self._credential, TOKEN_SCOPE)
+
         self._client = openai.AsyncOpenAI(
             base_url=settings.azure_endpoint.rstrip("/") + "/openai/v1/",
-            api_key=get_bearer_token_provider(self._credential, TOKEN_SCOPE),
+            api_key=api_key,
             timeout=settings.timeout_seconds,
             max_retries=3,  # SDK retries 429/5xx/timeouts with exponential backoff
         )
@@ -81,4 +94,5 @@ class FoundryChatClient:
 
     async def close(self) -> None:
         await self._client.close()
-        await self._credential.close()
+        if self._credential is not None:
+            await self._credential.close()

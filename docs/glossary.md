@@ -6,6 +6,9 @@
 | async / await | Lets one program wait on many slow I/O calls (network, LLM, database) at once instead of one after another. `asyncio.gather` runs them concurrently. |
 | CI/CD | Continuous Integration / Continuous Delivery: automatically test every change, and automatically deploy changes that pass. |
 | Deployment type (Foundry) | Where prompts are processed. **Standard** = in the deployment's region; **Data Zone** = within a US/EU/APAC zone; **Global Standard** = any Azure region. Affects data residency, price and which models are available. |
+| Container image / layer | An image is a packaged app plus everything it needs to run. It's built in layers; unchanged layers are reused from cache, so put rarely changing steps (dependencies) before often changing ones (code). |
+| Pre-commit hook | A check that runs on your machine before `git commit` and refuses the commit if it fails (e.g. gitleaks finds a secret). CI runs the same checks in case a hook was skipped. |
+| Required status check | A GitHub branch rule: a PR can't merge until the named CI job passes. This is what turns CI from advice into a gate. |
 | DefaultAzureCredential | Azure SDK helper that tries sign-in methods in order (environment, managed identity, Azure CLI, …) and uses the first that works. The same code runs on your laptop (`az login`) and in Azure (managed identity). |
 | Lifespan (FastAPI) | Code that runs once at startup and shutdown: open clients and load config, then close them cleanly. |
 | Protocol (Python) | A type that describes the methods an object must have, without inheritance. Lets a fake and a real client be swapped freely. |
