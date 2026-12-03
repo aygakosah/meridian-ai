@@ -54,6 +54,11 @@ def create_app(client: ChatClient | None = None, settings: Settings | None = Non
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        # Uvicorn only configures its own loggers; without this our INFO usage lines vanish.
+        # (No-op if logging is already configured, e.g. by pytest.)
+        logging.basicConfig(
+            level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s"
+        )
         cfg = settings or Settings()  # type: ignore[call-arg]  # values come from env vars
         app.state.settings = cfg
         app.state.prompt = load_prompt(cfg.prompt_id, cfg.prompt_version)

@@ -1,0 +1,56 @@
+# Runs on every pull request and every push to main.
+# The "checks" job is set as a REQUIRED status check, so a red run blocks merging.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Least privilege: this workflow can only read the repo.
+permissions:
+  contents: read
+
+# A new push to the same PR cancels the old run (saves CI minutes).
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # full history so gitleaks can scan every commit in the PR
+
+      - uses: astral-sh/setup-uv@v10.4.2 # exact pin: this action publishes no moving major tag
+        with:
+          enable-cache: true
+
+      - name: Install dependencies (exactly as locked)
+        run: uv sync --locked
+
+      - name: Secret scan (gitleaks)
+        run: uv run pre-commit run gitleaks --all-files
+
+      - name: Lint
+        run: uv run ruff check .
+
+      - name: Format check
+        run: uv run ruff format --check .
+
+      - name: Type check
+        run: uv run mypy .
+
+      - name: Unit tests
+        run: uv run pytest -q
+
+  docker-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build image (proves the Dockerfile still works; not pushed anywhere yet)
+        run: docker build -t meridian-knowledge:ci .

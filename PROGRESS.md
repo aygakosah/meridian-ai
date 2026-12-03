@@ -8,9 +8,9 @@ Cert link: AI-103 "Plan and manage an Azure AI solution".
 - [x] Foundry resource `ais-meridian-dev-6600` (AIServices S0, UK South, **API keys disabled**) in `rg-meridian-dev-uks`; deployment `gpt-4.1-mini` 2025-04-14 **Standard (regional, UK processing)**, 10k TPM; learner has *Cognitive Services OpenAI User* on the resource only; first keyless call OK: 39 tokens, TTFT 133 ms (2026-12-03). Created by hand (bootstrap); import into Terraform in Week 2. **Finding:** in UK South only older models (gpt-4.1-mini, gpt-4o) offer regional Standard; newer ones are Global only → ADR-002 trade-off. gpt-4.1-mini retires 14 Apr 2027
 - [x] System prompt `agents/prompts/knowledge-assistant.system.v1.md` (learner draft → reviewed and refined: closed the "typical figure" loophole, role-based routing, placeholders in drafts, rules that can't be overridden) + golden set v0 `evals/golden/knowledge-assistant.v0.jsonl` (9 cases). First manual eval run against the live model: **8/9** (2026-12-03). **Known limitation:** ka-008 repeats health details ("back injury") despite the rule → fix with an output PII/health filter (Week 9), keep the test. Lessons: brittle string graders (curly quotes, wildcards), PowerShell 5.1 UTF-8 decoding, 429 at 10k TPM → retry with backoff
 - [x] `services/knowledge`: FastAPI `/health` + `/ask`, keyless via DefaultAzureCredential (OpenAI v1 endpoint), prompt loaded by id+version, usage/cost logged per call (no question text), 11 tests with a fake client. Live check 2026-12-03: 524 in / 80 out tokens, $0.00034
-- [ ] Dockerfile; `docker run` serves `/ask` locally
-- [ ] `.github/workflows/ci.yml`: ruff + mypy + pytest on every PR; required to pass before merge
-- [ ] gitleaks pre-commit hook
+- [x] Dockerfile (python:3.12-slim + uv, non-root, deps layer cached); `docker run` served `/ask` from Foundry 2026-12-03. Local container auth = short-lived `KA_DEV_ACCESS_TOKEN` (managed identity in Azure from Week 2). Fixed: usage logs were dropped under uvicorn
+- [x] `.github/workflows/ci.yml`: gitleaks + ruff + format + mypy + pytest, plus docker build. [ ] set `checks` as required + prove a failing PR is blocked
+- [x] gitleaks + ruff pre-commit hooks (verified: blocks a fake AWS key)
 - **Done when:** `/ask` answers from a Foundry model inside a Docker container on your machine; CI blocks a PR with a failing test; discovery note + scoring matrix merged; tagged `v0.1.0`.
 
 ## Week 0 (2–6 Dec 2026, setup + primer)
@@ -18,7 +18,7 @@ Cert link: AI-103 "Plan and manage an Azure AI solution".
 - [ ] `make`: winget download failed (0x80072f0d, certificate error on SourceForge). Not needed until Week 2; fallback = `uv run` task scripts
 - [x] Docker Desktop running; `hello-world` container works (2026-12-02)
 - [x] Azure **budget** `meridian-monthly`: 50 **USD**/month (≈ £39) at billing-account scope covering the Pay-As-You-Go subscription; alerts actual 50/80/100% + forecast 100% (2026-12-02)
-- [x] `az login` (tenant `gideonakosah37.onmicrosoft.com`, default = Pay-As-You-Go sub, no spending limit) and `gh auth login` (2026-12-02)
+- [x] `az login` (personal tenant, default = Pay-As-You-Go sub, no spending limit) and `gh auth login` (2026-12-02)
 - Note: a second **Free Trial** subscription exists (spending limit on, 30-day credit). Not used for the programme; optional sandbox until its credit expires.
 - [x] `git init`, first commit `a27bf94`, private repo `aygakosah/meridian-ai` created and pushed (2026-12-02)
 - [x] Primer A: type hints, dataclasses, pytest, mypy strict, ruff, `primer/shipping.py` + 13 tests green (2026-12-02). Learner asked to move faster on fundamentals → Claude fast-tracks generic Python/tooling and explains it; learner still writes core AI logic first.
