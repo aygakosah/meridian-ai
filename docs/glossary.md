@@ -6,6 +6,9 @@
 | async / await | Lets one program wait on many slow I/O calls (network, LLM, database) at once instead of one after another. `asyncio.gather` runs them concurrently. |
 | CI/CD | Continuous Integration / Continuous Delivery: automatically test every change, and automatically deploy changes that pass. |
 | Deployment type (Foundry) | Where prompts are processed. **Standard** = in the deployment's region; **Data Zone** = within a US/EU/APAC zone; **Global Standard** = any Azure region. Affects data residency, price and which models are available. |
+| DefaultAzureCredential | Azure SDK helper that tries sign-in methods in order (environment, managed identity, Azure CLI, …) and uses the first that works. The same code runs on your laptop (`az login`) and in Azure (managed identity). |
+| Lifespan (FastAPI) | Code that runs once at startup and shutdown: open clients and load config, then close them cleanly. |
+| Protocol (Python) | A type that describes the methods an object must have, without inheritance. Lets a fake and a real client be swapped freely. |
 | Dependency injection | Passing in things a function depends on (the clock, an LLM client, a database) instead of creating them inside it, so tests can supply fakes. |
 | Fixture (pytest) | A ready-made helper pytest passes to a test that names it as a parameter, e.g. `caplog` captures log output. |
 | FDE | Forward Deployed Engineer: an engineer who works with a customer to turn their problem into a deployed solution. |

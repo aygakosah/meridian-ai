@@ -1,0 +1,125 @@
+import logging
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from services.knowledge.app import cost_usd, create_app
+from services.knowledge.llm import ChatResult, ModelUnavailableError
+from services.knowledge.prompts import PromptError, load_prompt
+from services.knowledge.settings import Settings
+
+SETTINGS = Settings(azure_endpoint="https://example.invalid")
+
+
+class FakeChatClient:
+    """Stands in for Foundry: records what it was sent, returns a canned answer."""
+
+    def __init__(self, fail: bool = False) -> None:
+        self.fail = fail
+        self.calls: list[tuple[str, str]] = []
+
+    async def complete(self, system: str, user: str) -> ChatResult:
+        self.calls.append((system, user))
+        if self.fail:
+            raise ModelUnavailableError("RateLimitError")
+        return ChatResult(
+            text="OTIF means On Time In Full.",
+            model="gpt-4.1-mini-2025-04-14",
+            input_tokens=1000,
+            output_tokens=500,
+            latency_ms=42,
+        )
+
+
+def make_client(fake: FakeChatClient) -> TestClient:
+    return TestClient(create_app(client=fake, settings=SETTINGS))
+
+
+# --- prompt loading ---------------------------------------------------------------
+
+
+def test_loads_real_prompt_file() -> None:
+    prompt = load_prompt("knowledge-assistant.system", 1)
+    assert prompt.version == 1
+    assert prompt.model == "gpt-4.1-mini"
+    assert prompt.text.startswith("# Role")  # front matter stripped
+    assert "owner:" not in prompt.text
+
+
+def test_missing_prompt_raises() -> None:
+    with pytest.raises(PromptError, match="not found"):
+        load_prompt("knowledge-assistant.system", 99)
+
+
+def test_mismatched_version_raises(tmp_path: Path) -> None:
+    (tmp_path / "x.v2.md").write_text("---\nid: x\nversion: 1\n---\nHello", encoding="utf-8")
+    with pytest.raises(PromptError, match="does not match"):
+        load_prompt("x", 2, directory=tmp_path)
+
+
+def test_missing_front_matter_raises(tmp_path: Path) -> None:
+    (tmp_path / "x.v1.md").write_text("Hello", encoding="utf-8")
+    with pytest.raises(PromptError, match="front matter"):
+        load_prompt("x", 1, directory=tmp_path)
+
+
+# --- API ------------------------------------------------------------------------
+
+
+def test_health_reports_prompt_version() -> None:
+    with make_client(FakeChatClient()) as client:
+        response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json() == {
+        "status": "ok",
+        "prompt_id": "knowledge-assistant.system",
+        "prompt_version": 1,
+    }
+
+
+def test_ask_sends_system_prompt_and_question() -> None:
+    fake = FakeChatClient()
+    with make_client(fake) as client:
+        response = client.post("/ask", json={"question": "What does OTIF mean?"})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["answer"] == "OTIF means On Time In Full."
+    assert body["prompt_version"] == 1
+    assert body["input_tokens"] == 1000
+    assert body["cost_usd"] == pytest.approx(0.0012)  # 1000*0.40/1M + 500*1.60/1M
+
+    system, user = fake.calls[0]
+    assert system.startswith("# Role")
+    assert user == "What does OTIF mean?"
+
+
+@pytest.mark.parametrize("question", ["", "x" * 2001])
+def test_ask_rejects_bad_question(question: str) -> None:
+    fake = FakeChatClient()
+    with make_client(fake) as client:
+        response = client.post("/ask", json={"question": question})
+    assert response.status_code == 422
+    assert fake.calls == []  # never paid for a model call
+
+
+def test_ask_returns_503_when_model_unavailable() -> None:
+    with make_client(FakeChatClient(fail=True)) as client:
+        response = client.post("/ask", json={"question": "hi"})
+    assert response.status_code == 503
+
+
+def test_ask_logs_usage_but_not_the_question(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO, logger="knowledge")
+    with make_client(FakeChatClient()) as client:
+        client.post("/ask", json={"question": "Sam Taylor QQ123456C"})
+
+    assert "in=1000 out=500" in caplog.text
+    assert "v1" in caplog.text
+    assert "QQ123456C" not in caplog.text
+
+
+def test_cost_calculation() -> None:
+    assert cost_usd(1_000_000, 0, SETTINGS) == pytest.approx(0.40)
+    assert cost_usd(0, 1_000_000, SETTINGS) == pytest.approx(1.60)

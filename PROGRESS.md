@@ -7,7 +7,7 @@ Cert link: AI-103 "Plan and manage an Azure AI solution".
 - [x] Use-case scoring → `docs/product/use-case-scoring.md` (2026-12-03). Learner set weights (V30/F20/D20/R20/C10) and scored #1–#2; Claude scored #3–#8. Early warning scored highest (3.70); **learner chose option C**: knowledge assistant first (builds the platform) + groundwork for #2/#4 in parallel. Lesson: scores inform, dependencies and sequencing decide
 - [x] Foundry resource `ais-meridian-dev-6600` (AIServices S0, UK South, **API keys disabled**) in `rg-meridian-dev-uks`; deployment `gpt-4.1-mini` 2025-04-14 **Standard (regional, UK processing)**, 10k TPM; learner has *Cognitive Services OpenAI User* on the resource only; first keyless call OK: 39 tokens, TTFT 133 ms (2026-12-03). Created by hand (bootstrap); import into Terraform in Week 2. **Finding:** in UK South only older models (gpt-4.1-mini, gpt-4o) offer regional Standard; newer ones are Global only → ADR-002 trade-off. gpt-4.1-mini retires 14 Apr 2027
 - [x] System prompt `agents/prompts/knowledge-assistant.system.v1.md` (learner draft → reviewed and refined: closed the "typical figure" loophole, role-based routing, placeholders in drafts, rules that can't be overridden) + golden set v0 `evals/golden/knowledge-assistant.v0.jsonl` (9 cases). First manual eval run against the live model: **8/9** (2026-12-03). **Known limitation:** ka-008 repeats health details ("back injury") despite the rule → fix with an output PII/health filter (Week 9), keep the test. Lessons: brittle string graders (curly quotes, wildcards), PowerShell 5.1 UTF-8 decoding, 429 at 10k TPM → retry with backoff
-- [ ] `services/knowledge`: FastAPI `/health` + `/ask` calling the Foundry model with Entra ID auth (no API keys); versioned system prompt in `agents/prompts/`; tests with a fake model client
+- [x] `services/knowledge`: FastAPI `/health` + `/ask`, keyless via DefaultAzureCredential (OpenAI v1 endpoint), prompt loaded by id+version, usage/cost logged per call (no question text), 11 tests with a fake client. Live check 2026-12-03: 524 in / 80 out tokens, $0.00034
 - [ ] Dockerfile; `docker run` serves `/ask` locally
 - [ ] `.github/workflows/ci.yml`: ruff + mypy + pytest on every PR; required to pass before merge
 - [ ] gitleaks pre-commit hook
@@ -84,6 +84,7 @@ Accounts still needed: Azure budget alert (Week 0); Dynamics 365 trial (start ~W
 |---|---|---|---|
 | 2026-12-02 | Primer A check (DI, exception handling, batch failure) | 2.5/3 | Bare `except` risks: hides real bugs, catches BaseException (Ctrl+C). Strong: dependency injection |
 | 2026-12-03 | Use-case prioritisation (PM interview, AB-100 readiness) | 2.5/3 | Interview answers stop at the fact; add the stakeholder framing (principle → evidence → reframe for them). Strong: AI readiness (data + org) |
+| 2026-12-03 | Knowledge service check (error codes, LLM testing, keyless auth) | 1.5/3 | Q1 missed: temporary vs permanent failure (503 retry later vs 500 fix config). Q2 half: fake client is layer 1 only; add golden-set evals against the real model + thresholds. Strong: AI-103 keyless (MI + role) |
 
 ## Weak spots to revisit
 - (Baseline from Session 0) Python typing/async/testing, HTTP APIs, Docker, CI/CD, IaC, LLM APIs.
