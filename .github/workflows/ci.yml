@@ -25,7 +25,7 @@ jobs:
         with:
           fetch-depth: 0 # full history so gitleaks can scan every commit in the PR
 
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2 # exact pin: this action publishes no moving major tag
         with:
           enable-cache: true
 
