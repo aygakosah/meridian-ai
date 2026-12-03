@@ -18,7 +18,7 @@ Cert link: AI-103 "Plan and manage an Azure AI solution".
 - [ ] `make`: winget download failed (0x80072f0d, certificate error on SourceForge). Not needed until Week 2; fallback = `uv run` task scripts
 - [x] Docker Desktop running; `hello-world` container works (2026-12-02)
 - [x] Azure **budget** `meridian-monthly`: 50 **USD**/month (≈ £39) at billing-account scope covering the Pay-As-You-Go subscription; alerts actual 50/80/100% + forecast 100% (2026-12-02)
-- [x] `az login` (tenant `gideonakosah37.onmicrosoft.com`, default = Pay-As-You-Go sub, no spending limit) and `gh auth login` (2026-12-02)
+- [x] `az login` (personal tenant, default = Pay-As-You-Go sub, no spending limit) and `gh auth login` (2026-12-02)
 - Note: a second **Free Trial** subscription exists (spending limit on, 30-day credit). Not used for the programme; optional sandbox until its credit expires.
 - [x] `git init`, first commit `a27bf94`, private repo `aygakosah/meridian-ai` created and pushed (2026-12-02)
 - [x] Primer A: type hints, dataclasses, pytest, mypy strict, ruff, `primer/shipping.py` + 13 tests green (2026-12-02). Learner asked to move faster on fundamentals → Claude fast-tracks generic Python/tooling and explains it; learner still writes core AI logic first.
