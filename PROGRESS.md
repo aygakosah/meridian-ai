@@ -96,6 +96,7 @@ Accounts still needed: Azure budget alert (Week 0); Dynamics 365 trial (start ~W
 | 2026-12-02 | Primer A check (DI, exception handling, batch failure) | 2.5/3 | Bare `except` risks: hides real bugs, catches BaseException (Ctrl+C). Strong: dependency injection |
 | 2026-12-03 | Use-case prioritisation (PM interview, AB-100 readiness) | 2.5/3 | Interview answers stop at the fact; add the stakeholder framing (principle → evidence → reframe for them). Strong: AI readiness (data + org) |
 | 2026-12-03 | Knowledge service check (error codes, LLM testing, keyless auth) | 1.5/3 | Q1 missed: temporary vs permanent failure (503 retry later vs 500 fix config). Q2 half: fake client is layer 1 only; add golden-set evals against the real model + thresholds. Strong: AI-103 keyless (MI + role) |
+| 2026-12-04 | Week 2 platform check (env join role, OIDC interview, user-assigned MI) | n/a (model answers given, not attempted) | Revisit in next /quiz: linked-resource join check; OIDC answer framed for Helen (what leaks, blast radius, audit); user-assigned MI needs AZURE_CLIENT_ID |
 
 ## Weak spots to revisit
 - (Baseline from Session 0) Python typing/async/testing, HTTP APIs, Docker, CI/CD, IaC, LLM APIs.
