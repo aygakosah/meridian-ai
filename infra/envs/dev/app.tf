@@ -8,6 +8,7 @@ resource "azurerm_container_app" "knowledge" {
   resource_group_name          = azurerm_resource_group.dev.name
   container_app_environment_id = azurerm_container_app_environment.dev.id
   revision_mode                = "Single" # "Multiple" later for canary traffic splits
+  workload_profile_name        = "Consumption"
   tags                         = local.tags
 
   identity {
@@ -65,6 +66,15 @@ resource "azurerm_role_assignment" "github_app_deploy" {
   count = var.create_app ? 1 : 0
 
   scope                = azurerm_container_app.knowledge[0].id
+  role_definition_name = "Container Apps Contributor"
+  principal_id         = data.azurerm_user_assigned_identity.github.principal_id
+  principal_type       = "ServicePrincipal"
+}
+
+# Updating an app also needs "join" on its environment (Azure checks linked resources).
+# On the environment scope this role only grants read + join: no app lives under it in ARM.
+resource "azurerm_role_assignment" "github_env_join" {
+  scope                = azurerm_container_app_environment.dev.id
   role_definition_name = "Container Apps Contributor"
   principal_id         = data.azurerm_user_assigned_identity.github.principal_id
   principal_type       = "ServicePrincipal"

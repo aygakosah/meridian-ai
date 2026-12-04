@@ -1,0 +1,73 @@
+# Deploys the knowledge service to dev on every merge to main that touches the app.
+# Signs in to Azure with OIDC: GitHub issues a short-lived token, Azure trusts it via the
+# federated credential on id-meridian-github (subject: this repo + environment "dev").
+# No secret is stored anywhere.
+name: deploy-dev
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/**"
+      - "agents/prompts/**"
+      - "Dockerfile"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/deploy-dev.yml"
+  workflow_dispatch: # manual "Run workflow" button
+
+permissions:
+  id-token: write # allows requesting the OIDC token
+  contents: read
+
+# Never run two deploys at once; queue instead of cancelling a half-finished deploy.
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+env:
+  REGISTRY: acrmeridiandev6600
+  RESOURCE_GROUP: rg-meridian-dev-uks
+  APP: ca-knowledge-dev
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: dev # must match the federated credential subject; dev deploys from main only
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Azure login (OIDC, no secret)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Build and push image (tagged with the commit SHA)
+        run: |
+          IMAGE="$REGISTRY.azurecr.io/knowledge:${GITHUB_SHA}"
+          az acr login --name "$REGISTRY"
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+
+      - name: Deploy new revision
+        run: |
+          az config set extension.use_dynamic_install=yes_without_prompt
+          az containerapp update -n "$APP" -g "$RESOURCE_GROUP" --image "$IMAGE" \
+            --query "properties.latestRevisionName" -o tsv
+
+      - name: Smoke test (health, then one real model call through the managed identity)
+        run: |
+          FQDN=$(az containerapp show -n "$APP" -g "$RESOURCE_GROUP" \
+            --query "properties.configuration.ingress.fqdn" -o tsv)
+          for i in $(seq 1 12); do
+            if curl -fsS "https://$FQDN/health"; then break; fi
+            echo "not ready yet ($i/12)"; sleep 10
+          done
+          curl -fsS -X POST "https://$FQDN/ask" -H "Content-Type: application/json" \
+            -d '{"question":"What does OTIF mean?"}' | python3 -c \
+            "import json,sys; r=json.load(sys.stdin); print(r['model'], r['prompt_version'], r['output_tokens'], 'tokens'); assert r['answer']"
+          echo "Deployed $IMAGE to https://$FQDN"
