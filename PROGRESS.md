@@ -1,7 +1,17 @@
 # Progress
-Current week: 1 complete (3 Dec, 4 days early) → Week 2 next | Phase: 1 – Foundations | Mode: teach (fast on fundamentals)
+Current week: 2 (started early, 4 Dec) | Phase: 1 – Foundations | Mode: teach (fast on fundamentals)
 
-## This week (Week 1: 7–13 Dec, walking skeleton, local)
+## This week (Week 2: 14–20 Dec, platform on Azure + structured output)
+Cert link: AI-103 "Plan and manage an Azure AI solution" (identity, RBAC, deployment).
+- [x] ADR-001 hosting + registry (learner draft 4/10 → rewritten as model answer): **Container Apps + ACR Basic** (~£4/month). Lessons: same columns for every option, decision cites drivers, revisit triggers are concrete events with a price (2026-12-04)
+- [x] Bootstrap `infra/bootstrap/bootstrap.ps1`: state storage `stmeridiantfe00a66` (keys off, versioned), GitHub identity `id-meridian-github` (UAMI, OIDC federated credential), GitHub env `dev` (main only) + variables. Snags: resource providers unregistered on new subscription ("SubscriptionNotFound"); repo uses GitHub's **immutable OIDC subject** (`repo:owner@id/repo@id`) → AADSTS700213 until fixed
+- [x] Terraform `infra/envs/dev` (azurerm 5.16): imported Foundry account/project/deployment + RG (0 changes), Log Analytics (0.5 GB/day cap), ACR Basic, Container Apps env, app UAMI; least-privilege roles (app: OpenAI User + AcrPull; GitHub: AcrPush + Container Apps Contributor on app + env). `terraform` CI job (fmt + validate) now a required check. Snags: `logs_destination` required in 5.x (apply-time only); Azure auto-adds Consumption workload profile (drift → declared); BOM from PS 5.1 `Set-Content` broke `terraform fmt`; stale state lock from a killed plan (force-unlock after identifying owner)
+- [x] **`/ask` live from cloud URL** via managed identity (854 ms, $0.00033) (2026-12-04)
+- [x] `.github/workflows/deploy-dev.yml`: merge to main → OIDC login → build/push `knowledge:<sha>` → new revision → smoke test (/health + one /ask). First green run 47364895627 → revision `ca-knowledge-dev--0000001` (2026-12-04)
+- [ ] Ticket triage with structured output (pattern 1): learner writes prompt + Pydantic schema first
+- **Done when:** `/ask` live from cloud URL deployed by pipeline ✅; ADR-001 ✅; triage endpoint returns schema-valid JSON with tests + golden cases.
+
+## Week 1 (7–13 Dec, walking skeleton, local) DONE
 Cert link: AI-103 "Plan and manage an Azure AI solution".
 - [x] Discovery: Priya (interview 7/10) + Tom (interview 7.5/10) → `docs/field/discovery-01.md` v2 (Claude wrote it as a model answer at the learner's request) (2026-12-03). Weak spots: acknowledging stakeholder fears, accurate play-back, asking for shadowing/data samples, dated next steps → `docs/field/discovery-01.md` (who, current process, pain with numbers, data/systems, constraints, success criteria, risks, next steps)
 - [x] Use-case scoring → `docs/product/use-case-scoring.md` (2026-12-03). Learner set weights (V30/F20/D20/R20/C10) and scored #1–#2; Claude scored #3–#8. Early warning scored highest (3.70); **learner chose option C**: knowledge assistant first (builds the platform) + groundwork for #2/#4 in parallel. Lesson: scores inform, dependencies and sequencing decide
@@ -86,6 +96,7 @@ Accounts still needed: Azure budget alert (Week 0); Dynamics 365 trial (start ~W
 | 2026-12-02 | Primer A check (DI, exception handling, batch failure) | 2.5/3 | Bare `except` risks: hides real bugs, catches BaseException (Ctrl+C). Strong: dependency injection |
 | 2026-12-03 | Use-case prioritisation (PM interview, AB-100 readiness) | 2.5/3 | Interview answers stop at the fact; add the stakeholder framing (principle → evidence → reframe for them). Strong: AI readiness (data + org) |
 | 2026-12-03 | Knowledge service check (error codes, LLM testing, keyless auth) | 1.5/3 | Q1 missed: temporary vs permanent failure (503 retry later vs 500 fix config). Q2 half: fake client is layer 1 only; add golden-set evals against the real model + thresholds. Strong: AI-103 keyless (MI + role) |
+| 2026-12-04 | Week 2 platform check (env join role, OIDC interview, user-assigned MI) | n/a (model answers given, not attempted) | Revisit in next /quiz: linked-resource join check; OIDC answer framed for Helen (what leaks, blast radius, audit); user-assigned MI needs AZURE_CLIENT_ID |
 
 ## Weak spots to revisit
 - (Baseline from Session 0) Python typing/async/testing, HTTP APIs, Docker, CI/CD, IaC, LLM APIs.

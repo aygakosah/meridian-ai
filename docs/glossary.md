@@ -6,6 +6,12 @@
 | async / await | Lets one program wait on many slow I/O calls (network, LLM, database) at once instead of one after another. `asyncio.gather` runs them concurrently. |
 | CI/CD | Continuous Integration / Continuous Delivery: automatically test every change, and automatically deploy changes that pass. |
 | Deployment type (Foundry) | Where prompts are processed. **Standard** = in the deployment's region; **Data Zone** = within a US/EU/APAC zone; **Global Standard** = any Azure region. Affects data residency, price and which models are available. |
+| Drift | When what exists in the cloud no longer matches the IaC code (e.g. Azure added a setting, or someone clicked in the portal). `terraform plan` shows it; fix by changing code or the resource. |
+| Federated credential (OIDC) | A trust rule on an Azure identity: "accept tokens from issuer X with subject Y". GitHub signs in with a short-lived token instead of a stored secret. The subject must match exactly (AADSTS700213 if not). |
+| Managed identity | An Azure-managed identity for a resource (e.g. a Container App). No password exists to leak; Azure rotates its credentials. User-assigned = a standalone resource you can attach and grant roles to. |
+| Resource provider | The Azure service behind a resource type (e.g. `Microsoft.App`). Must be registered per subscription before use; the portal does it silently, CLI/Terraform don't. |
+| Revision (Container Apps) | An immutable snapshot of an app's image + settings. Each deploy creates one; traffic can be split between revisions for canary releases. |
+| Terraform state / lock | State = Terraform's record of what it manages (kept in Azure Storage). Lock = stops two runs changing it at once. Only force-unlock a lock you've identified as dead. |
 | Container image / layer | An image is a packaged app plus everything it needs to run. It's built in layers; unchanged layers are reused from cache, so put rarely changing steps (dependencies) before often changing ones (code). |
 | Pre-commit hook | A check that runs on your machine before `git commit` and refuses the commit if it fails (e.g. gitleaks finds a secret). CI runs the same checks in case a hook was skipped. |
 | Required status check | A GitHub branch rule: a PR can't merge until the named CI job passes. This is what turns CI from advice into a gate. |
