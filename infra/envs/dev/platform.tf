@@ -43,6 +43,7 @@ resource "azurerm_container_app_environment" "dev" {
   name                       = "cae-meridian-dev-uks"
   resource_group_name        = azurerm_resource_group.dev.name
   location                   = local.location
+  logs_destination           = "log-analytics" # required in azurerm 5.x; omitted = logs only streamed, not kept
   log_analytics_workspace_id = azurerm_log_analytics_workspace.dev.id
   tags                       = local.tags
 }
