@@ -84,10 +84,17 @@ if (-not $created) { throw "Could not create container '$StateContainer'. Wait a
 Write-Host "== 4. GitHub identity $GitHubIdentity + federated credential"
 Invoke-AzCli identity create -n $GitHubIdentity -g $StateRg -l $Location --tags @Tags -o none
 $ClientId = Invoke-AzCli identity show -n $GitHubIdentity -g $StateRg --query clientId -o tsv
-$Subject = "repo:${Repo}:environment:$Environment"   # only jobs using environment 'dev' in this repo
-$existing = Invoke-AzCli identity federated-credential list --identity-name $GitHubIdentity -g $StateRg --query "[?subject=='$Subject'].name" -o tsv
-if (-not $existing) {
-    Invoke-AzCli identity federated-credential create --name "github-$Environment" `
+# Ask GitHub for the repo's real subject prefix. Repos created after mid-2026 use the immutable
+# format repo:OWNER@OWNER_ID/REPO@REPO_ID, which survives renames and can't be hijacked by
+# someone re-creating a deleted repo with the same name.
+$Prefix = gh api "repos/$Repo/actions/oidc/customization/sub" --jq .sub_claim_prefix
+if (-not $Prefix) { $Prefix = "repo:$Repo" }   # older repos: classic format
+$Subject = "${Prefix}:environment:$Environment"   # only jobs using environment 'dev' in this repo
+$CredName = "github-$Environment"
+$existing = Invoke-AzCli identity federated-credential list --identity-name $GitHubIdentity -g $StateRg --query "[?name=='$CredName'].subject" -o tsv
+$action = if (-not $existing) { "create" } elseif ($existing -ne $Subject) { "update" } else { "" }
+if ($action) {
+    Invoke-AzCli identity federated-credential $action --name $CredName `
         --identity-name $GitHubIdentity -g $StateRg `
         --issuer "https://token.actions.githubusercontent.com" `
         --subject $Subject --audiences "api://AzureADTokenExchange" -o none
