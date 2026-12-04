@@ -34,3 +34,6 @@
 | Permanent vs temporary failure | Temporary (429 rate-limited, 503 unavailable): retry with backoff. Permanent (invalid input, content filter): don't retry; record it for review. |
 | RBAC | Role-based access control: permissions granted as roles (e.g. *Cognitive Services OpenAI User*) to an identity at a scope (subscription, resource group, one resource). Least privilege = smallest role at the smallest scope. |
 | RAG | Retrieval-Augmented Generation: fetch relevant documents first, then have the LLM answer using them. |
+| Structured output | The API is given a JSON schema and the model is constrained to reply in exactly that shape. Guarantees the *shape*, not that the values are right. |
+| Golden set | A fixed list of inputs with the correct answers, labelled by people. Every prompt or model change is scored against it, so "better" is a number. |
+| Prompt injection | Text inside the input (an email, a document) that tries to give the model new instructions. Defend with clear data boundaries, rules in the system prompt, and code that doesn't trust the model's output blindly. |

@@ -15,8 +15,13 @@ class Settings(BaseSettings):
     deployment: str = "gpt-4.1-mini"
     prompt_id: str = "knowledge-assistant.system"
     prompt_version: int = 1
+    triage_prompt_id: str = "ticket-triage.system"
+    triage_prompt_version: int = 1
     timeout_seconds: float = 30.0
     max_output_tokens: int = 800
+    # Triage replies are ~80 tokens. Azure counts max_tokens against the TPM limit when it
+    # admits a request, so a tight cap lets more requests through the same quota.
+    structured_max_output_tokens: int = 300
 
     # LOCAL DOCKER ONLY. A container can't reuse your Windows `az login`, so you may pass a
     # short-lived Entra access token (expires in ~1 hour). Never set this in Azure: there the

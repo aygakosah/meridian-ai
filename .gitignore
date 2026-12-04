@@ -30,3 +30,6 @@ node_modules/
 .DS_Store
 Thumbs.db
 .vscode/settings.json
+
+# Eval run output (summarise baselines in PROGRESS.md instead)
+evals/reports/*.json

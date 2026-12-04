@@ -12,6 +12,7 @@ from typing import Protocol
 
 import openai
 from azure.identity.aio import DefaultAzureCredential, get_bearer_token_provider
+from pydantic import BaseModel
 
 from services.knowledge.settings import Settings
 
@@ -21,8 +22,21 @@ TOKEN_SCOPE = "https://cognitiveservices.azure.com/.default"
 logger = logging.getLogger("knowledge")
 
 
+# Temporary failures: worth retrying later. A 400 (bad request, input content filter) or
+# 401/403 (identity lacks the role) is a bug or config error, so it surfaces as a 500.
+_TEMPORARY_ERRORS = (
+    openai.RateLimitError,  # 429 still happening after retries
+    openai.APIConnectionError,  # network failure or timeout
+    openai.InternalServerError,  # 5xx from Azure
+)
+
+
 class ModelUnavailableError(Exception):
     """The model could not answer (rate limit, timeout, outage) even after retries."""
+
+
+class ModelOutputError(Exception):
+    """The model answered but gave no usable structured output (refused, cut off, filtered)."""
 
 
 @dataclass(frozen=True)
@@ -34,8 +48,21 @@ class ChatResult:
     latency_ms: int
 
 
+@dataclass(frozen=True)
+class ParsedResult[T: BaseModel]:
+    value: T  # already validated against the schema
+    model: str
+    input_tokens: int
+    output_tokens: int
+    latency_ms: int
+
+
 class ChatClient(Protocol):
     async def complete(self, system: str, user: str) -> ChatResult: ...
+
+    async def parse[T: BaseModel](
+        self, system: str, user: str, schema: type[T]
+    ) -> ParsedResult[T]: ...
 
 
 class FoundryChatClient:
@@ -45,6 +72,7 @@ class FoundryChatClient:
         self._credential: DefaultAzureCredential | None = None
         self._deployment = settings.deployment
         self._max_tokens = settings.max_output_tokens
+        self._structured_max_tokens = settings.structured_max_output_tokens
 
         api_key: str | Callable[[], Awaitable[str]]
         if settings.dev_access_token is not None:
@@ -73,19 +101,47 @@ class FoundryChatClient:
                 temperature=0,
                 max_tokens=self._max_tokens,
             )
-        except (
-            openai.RateLimitError,  # 429 still happening after retries
-            openai.APIConnectionError,  # network failure or timeout
-            openai.InternalServerError,  # 5xx from Azure
-        ) as err:
-            # Temporary failures only. A 400 (bad request, content filter) or 401/403
-            # (identity lacks the role) is a bug or config error, so let it surface as a 500.
+        except _TEMPORARY_ERRORS as err:
             raise ModelUnavailableError(type(err).__name__) from err
 
         latency_ms = int((time.perf_counter() - start) * 1000)
         usage = response.usage
         return ChatResult(
             text=response.choices[0].message.content or "",
+            model=response.model,
+            input_tokens=usage.prompt_tokens if usage else 0,
+            output_tokens=usage.completion_tokens if usage else 0,
+            latency_ms=latency_ms,
+        )
+
+    async def parse[T: BaseModel](self, system: str, user: str, schema: type[T]) -> ParsedResult[T]:
+        """Structured output: the SDK sends `schema` as a strict JSON schema and the model is
+        constrained to match it; the reply comes back as a validated `schema` instance."""
+        start = time.perf_counter()
+        try:
+            response = await self._client.chat.completions.parse(
+                model=self._deployment,
+                messages=[
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": user},
+                ],
+                response_format=schema,
+                temperature=0,
+                max_tokens=self._structured_max_tokens,
+            )
+        except _TEMPORARY_ERRORS as err:
+            raise ModelUnavailableError(type(err).__name__) from err
+        except (openai.LengthFinishReasonError, openai.ContentFilterFinishReasonError) as err:
+            raise ModelOutputError(type(err).__name__) from err
+
+        latency_ms = int((time.perf_counter() - start) * 1000)
+        message = response.choices[0].message
+        if message.parsed is None:
+            # The model may refuse instead of filling the schema; that's a valid API answer.
+            raise ModelOutputError("refusal" if message.refusal else "empty output")
+        usage = response.usage
+        return ParsedResult(
+            value=message.parsed,
             model=response.model,
             input_tokens=usage.prompt_tokens if usage else 0,
             output_tokens=usage.completion_tokens if usage else 0,
