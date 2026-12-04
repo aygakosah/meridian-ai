@@ -47,6 +47,18 @@ jobs:
       - name: Unit tests
         run: uv run pytest -q
 
+  terraform:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+      - name: Format check
+        run: terraform fmt -check -recursive infra
+      - name: Validate dev (no Azure access needed)
+        working-directory: infra/envs/dev
+        run: terraform init -backend=false -input=false && terraform validate
+
   docker-build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
