@@ -95,6 +95,7 @@ Accounts still needed: Azure budget alert (Week 0); Dynamics 365 trial (start ~W
 |---|---|---|
 | 2026-12-02 | £0 (nothing deployed, 0 resource groups) | Budget set: $50/month, alerts 50/80/100% + forecast 100% |
 | 2026-12-03 | < £3 expected for Week 1 | Created `rg-meridian-dev-uks`: Foundry resource (no standing cost), gpt-4.1-mini Standard (pay per token, ~$0.44–0.53/M in, ~$1.76–2.11/M out, third-party figures). Nothing idles at a cost |
+| 2026-12-04 | **£0.008 actual** (1 Nov–4 Dec, all Azure OpenAI tokens in `rg-meridian-dev-uks`) | Weekly /cost. PAYG: Foundry resource + 1 deployment (gpt-4.1-mini Standard, 10k TPM), no idle cost. Free Trial sub: learner's AI-103 practice resource (Foundry + Log Analytics + App Insights, no model deployments, £0). Nothing to tear down. ⚠ az default subscription had switched to Free Trial: fix before Terraform (Week 2) |
 
 ## Cert readiness
 - AI-103: 0% (not started). Target: Week 7, with a decision gate in Week 6.
