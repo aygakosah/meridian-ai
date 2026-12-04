@@ -46,6 +46,12 @@ resource "azurerm_container_app_environment" "dev" {
   logs_destination           = "log-analytics" # required in azurerm 5.x; omitted = logs only streamed, not kept
   log_analytics_workspace_id = azurerm_log_analytics_workspace.dev.id
   tags                       = local.tags
+
+  # Azure adds this pay-per-use profile to every new environment; declaring it stops drift.
+  workload_profile {
+    name                  = "Consumption"
+    workload_profile_type = "Consumption"
+  }
 }
 
 # --- Identity the knowledge app runs as --------------------------------------------------------
