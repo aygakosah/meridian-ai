@@ -27,7 +27,12 @@ FIELDS = ["category", "urgency", "order_id", "needs_human"]
 # Minimum accuracy per field (0.0–1.0) before this eval fails.
 # TODO(learner): leave empty for the first run (report only), then set these from the
 # baseline and your recommendation to Priya. Example shape: {"category": 0.9, ...}
-THRESHOLDS: dict[str, float] = {}
+THRESHOLDS: dict[str, float] = {
+    "category": 0.85,
+    "urgency": 0.9,
+    "order_id": 0.8,
+    "needs_human": 0.95,
+}
 
 CONCURRENCY = 1  # dev deployment has 10K TPM: parallel calls hit 429s (seen in the first run)
 
