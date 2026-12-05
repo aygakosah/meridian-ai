@@ -19,9 +19,11 @@ class FakeChatClient:
     def __init__(self, fail: bool = False) -> None:
         self.fail = fail
         self.calls: list[tuple[str, str]] = []
+        self.deployments: list[str | None] = []
 
-    async def complete(self, system: str, user: str) -> ChatResult:
+    async def complete(self, system: str, user: str, deployment: str | None = None) -> ChatResult:
         self.calls.append((system, user))
+        self.deployments.append(deployment)
         if self.fail:
             raise ModelUnavailableError("RateLimitError")
         return ChatResult(
@@ -92,7 +94,8 @@ def test_ask_sends_system_prompt_and_question() -> None:
     assert body["answer"] == "OTIF means On Time In Full."
     assert body["prompt_version"] == 1
     assert body["input_tokens"] == 1000
-    assert body["cost_usd"] == pytest.approx(0.0012)  # 1000*0.40/1M + 500*1.60/1M
+    assert body["cost_usd"] == pytest.approx(0.001452)  # 1000*0.484/1M + 500*1.936/1M
+    assert body["route"] == "small"
 
     system, user = fake.calls[0]
     assert system.startswith("# Role")
@@ -133,5 +136,39 @@ def test_dev_token_never_printed() -> None:
 
 
 def test_cost_calculation() -> None:
-    assert cost_usd(1_000_000, 0, SETTINGS) == pytest.approx(0.40)
-    assert cost_usd(0, 1_000_000, SETTINGS) == pytest.approx(1.60)
+    assert cost_usd(1_000_000, 0, SETTINGS) == pytest.approx(0.484)
+    assert cost_usd(0, 1_000_000, SETTINGS) == pytest.approx(1.936)
+    assert cost_usd(1_000_000, 1_000_000, SETTINGS, strong=True) == pytest.approx(15.125)
+
+
+HARD_QUESTION = "Draft a reply to a customer whose order SO-104233 is late."
+
+
+def test_ask_routes_hard_question_to_strong_model(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO, logger="knowledge")
+    fake = FakeChatClient()
+    with make_client(fake) as client:
+        body = client.post("/ask", json={"question": HARD_QUESTION}).json()
+
+    assert fake.deployments == ["gpt-4o"]
+    assert body["route"] == "strong"
+    assert body["route_reason"] == "asks for writing"
+    assert body["cost_usd"] == pytest.approx(1000 * 3.025 / 1e6 + 500 * 12.10 / 1e6)
+    assert "route=strong" in caplog.text
+    assert "SO-104233" not in caplog.text
+
+
+def test_ask_easy_question_uses_small_model() -> None:
+    fake = FakeChatClient()
+    with make_client(fake) as client:
+        client.post("/ask", json={"question": "What does OTIF mean?"})
+    assert fake.deployments == ["gpt-4.1-mini"]
+
+
+def test_router_can_be_disabled() -> None:
+    fake = FakeChatClient()
+    settings = Settings(azure_endpoint="https://example.invalid", router_enabled=False)
+    with TestClient(create_app(client=fake, settings=settings)) as client:
+        body = client.post("/ask", json={"question": HARD_QUESTION}).json()
+    assert fake.deployments == ["gpt-4.1-mini"]
+    assert body["route"] == "small"

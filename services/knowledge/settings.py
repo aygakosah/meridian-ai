@@ -12,7 +12,9 @@ class Settings(BaseSettings):
 
     # e.g. https://ais-meridian-dev-6600.cognitiveservices.azure.com
     azure_endpoint: str
-    deployment: str = "gpt-4.1-mini"
+    deployment: str = "gpt-4.1-mini"  # small model: default route and triage
+    strong_deployment: str = "gpt-4o"  # router's "strong" route (UK regional, ADR-002)
+    router_enabled: bool = True  # False = everything goes to the small model
     prompt_id: str = "knowledge-assistant.system"
     prompt_version: int = 1
     triage_prompt_id: str = "ticket-triage.system"
@@ -28,7 +30,9 @@ class Settings(BaseSettings):
     # managed identity is used. SecretStr stops it appearing in logs or error messages.
     dev_access_token: SecretStr | None = None
 
-    # USD per 1M tokens. These are approximate list prices for gpt-4.1-mini; check the Azure
-    # pricing page for your region and deployment type, and update them if they differ.
-    usd_per_m_input: float = 0.40
-    usd_per_m_output: float = 1.60
+    # USD per 1M tokens: UK South *regional* (Standard) list prices from the Azure retail
+    # prices API, 2026-12-05. Regional costs ~21% more than Global. Recheck when prices change.
+    usd_per_m_input: float = 0.484  # gpt-4.1-mini
+    usd_per_m_output: float = 1.936
+    strong_usd_per_m_input: float = 3.025  # gpt-4o 2024-11-20
+    strong_usd_per_m_output: float = 12.10

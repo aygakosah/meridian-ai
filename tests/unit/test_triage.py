@@ -29,7 +29,7 @@ class FakeTriageClient:
         self.error = error
         self.calls: list[tuple[str, str]] = []
 
-    async def complete(self, system: str, user: str) -> ChatResult:
+    async def complete(self, system: str, user: str, deployment: str | None = None) -> ChatResult:
         raise AssertionError("/triage must use structured output")
 
     async def parse[T: BaseModel](self, system: str, user: str, schema: type[T]) -> ParsedResult[T]:
@@ -59,7 +59,7 @@ def test_triage_returns_classification_and_team() -> None:
     assert body["triage"] == CANNED
     assert body["team"] == "warehouse"
     assert body["prompt_id"] == "ticket-triage.system"
-    assert body["cost_usd"] == pytest.approx(900 * 0.40 / 1e6 + 60 * 1.60 / 1e6)
+    assert body["cost_usd"] == pytest.approx(900 * 0.484 / 1e6 + 60 * 1.936 / 1e6, abs=1e-6)
 
     system, user = fake.calls[0]
     assert system.startswith("# Role")

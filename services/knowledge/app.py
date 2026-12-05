@@ -20,6 +20,7 @@ from services.knowledge.llm import (
     ModelUnavailableError,
 )
 from services.knowledge.prompts import Prompt, load_prompt
+from services.knowledge.router import RouteDecision, route_question
 from services.knowledge.settings import Settings
 from services.knowledge.triage import route, triage_email
 from services.knowledge.triage_schema import TicketTriage
@@ -33,6 +34,8 @@ class AskIn(BaseModel):
 
 class AskOut(BaseModel):
     answer: str
+    route: str  # "small" or "strong"
+    route_reason: str
     prompt_id: str
     prompt_version: int
     model: str
@@ -64,12 +67,12 @@ class HealthOut(BaseModel):
     prompt_version: int
 
 
-def cost_usd(input_tokens: int, output_tokens: int, settings: Settings) -> float:
-    return round(
-        input_tokens * settings.usd_per_m_input / 1_000_000
-        + output_tokens * settings.usd_per_m_output / 1_000_000,
-        6,
-    )
+def cost_usd(
+    input_tokens: int, output_tokens: int, settings: Settings, strong: bool = False
+) -> float:
+    per_m_in = settings.strong_usd_per_m_input if strong else settings.usd_per_m_input
+    per_m_out = settings.strong_usd_per_m_output if strong else settings.usd_per_m_output
+    return round(input_tokens * per_m_in / 1_000_000 + output_tokens * per_m_out / 1_000_000, 6)
 
 
 def create_app(client: ChatClient | None = None, settings: Settings | None = None) -> FastAPI:
@@ -126,17 +129,29 @@ def create_app(client: ChatClient | None = None, settings: Settings | None = Non
         prompt: Annotated[Prompt, Depends(get_prompt)],
         cfg: Annotated[Settings, Depends(get_settings)],
     ) -> AskOut:
+        decision = (
+            route_question(body.question)
+            if cfg.router_enabled
+            else RouteDecision(route="small", reason="router disabled")
+        )
+        strong = decision.route == "strong"
+        deployment = cfg.strong_deployment if strong else cfg.deployment
         try:
-            result = await llm.complete(system=prompt.text, user=body.question)
+            result = await llm.complete(
+                system=prompt.text, user=body.question, deployment=deployment
+            )
         except ModelUnavailableError as err:
             logger.warning("model unavailable: %s", err)
             raise HTTPException(status_code=503, detail="Model busy, try again shortly") from err
 
-        cost = cost_usd(result.input_tokens, result.output_tokens, cfg)
-        # One structured line per call. Week 3 replaces this with OpenTelemetry GenAI traces.
+        cost = cost_usd(result.input_tokens, result.output_tokens, cfg, strong=strong)
+        # One structured line per call (OpenTelemetry GenAI traces replace this in Week 9).
         # The question and answer are NOT logged: they may contain personal data.
         logger.info(
-            "llm_call prompt=%s v%d model=%s in=%d out=%d cost_usd=%.6f latency_ms=%d",
+            "llm_call route=%s reason=%r prompt=%s v%d model=%s in=%d out=%d cost_usd=%.6f "
+            "latency_ms=%d",
+            decision.route,
+            decision.reason,
             prompt.id,
             prompt.version,
             result.model,
@@ -147,6 +162,8 @@ def create_app(client: ChatClient | None = None, settings: Settings | None = Non
         )
         return AskOut(
             answer=result.text,
+            route=decision.route,
+            route_reason=decision.reason,
             prompt_id=prompt.id,
             prompt_version=prompt.version,
             model=result.model,
