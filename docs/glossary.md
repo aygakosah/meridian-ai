@@ -41,3 +41,7 @@
 | LLM-as-judge | A second model scores answers against a description of good behaviour. Scales where people can't, but it has its own blind spots (it missed a health-detail leak that a string check caught), so check it against human judgement. |
 | Self-preference bias | A judge model tends to score its own model's answers higher. Mitigate by using a different model family as judge, or by spot-checking with people. |
 | Content filter / Prompt Shields | Azure's safety layer in front of the model. It can block a request (HTTP 400, code `content_filter`), e.g. a jailbreak attempt. Treat it as an expected outcome, not a server error. |
+| Output guard | Deterministic code that checks a model's answer before it's returned (e.g. no NI numbers, no repeated health details). It enforces what must never happen, which prompts can only make less likely. |
+| Over-refusal | A model declining requests it should answer, often after a prompt is made stricter (gpt-4o refused a pricing calculation as "off-topic"). Measure it as carefully as harmful answers. |
+| Teaching to the test | Putting test-set wording into a prompt, so the eval improves without the model getting better. Keep prompts and golden cases independent. |
+| Run-to-run variance | The same eval gives different results on different runs, even at temperature 0. Repeat runs before trusting a small difference. |
