@@ -8,7 +8,7 @@ Cert link: AI-103 "Foundry models, deployments, prompt engineering".
 - [x] Golden set v1 (30 cases, 17 easy / 13 hard, learner-written) + judge prompt `answer-judge` v1 (learner draft, revised: anchored 1–5 scale, explicit auto-fails, inputs as data) + `evals/run_ask.py` (both models, gpt-4o judge, string checks)
 - [x] Content-filter handling: Prompt Shields blocked the *judge* on injection cases; `/ask` now returns 400 (not 500) when the filter blocks a request
 - **Eval v1 (2026-12-05):** small 90% @ $0.39/1k req, p50 0.9 s · strong 100% @ $2.63/1k, p50 4.1 s · routed 93% @ $1.21/1k. Router caught 1 of 3 small-model failures. First run said 60%/60%: 9 cases failed on **grader bugs** (forbidden words echoed from the question, curly apostrophes, "Using Tom's numbers" made both models refuse). Judge missed a health-detail leak (ka-008) that a string check caught
-- [ ] ADR-002 model selection (learner): residency vs currency; router vs prompt fix vs strong-only, from these numbers
+- [x] ADR-002 model selection (learner decisions, Claude wrote it up, 2026-12-05): **routed** for `/ask`; **recommend Global Standard before 14 Apr 2027**, blocked on contract review (Priya, legal, Helen). Status Proposed
 - [ ] Caveats to carry: judge = gpt-4o grading its own answers (self-preference bias); 30 cases; 3 answers unjudged (filtered)
 
 
