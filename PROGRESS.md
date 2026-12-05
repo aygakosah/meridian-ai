@@ -1,7 +1,17 @@
 # Progress
 Current week: 2 done (5 Dec, tagged v0.2.0, ~9 days ahead); Week 3 next | Phase: 1 – Foundations | Mode: teach (fast on fundamentals)
 
-## This week (Week 2: 14–20 Dec, platform on Azure + structured output)
+## Week 3 (21–27 Dec, started early 5 Dec): model router + eval harness v0
+Cert link: AI-103 "Foundry models, deployments, prompt engineering".
+- [x] Router v1 (`services/knowledge/router.py`, learner rules revised: no punctuation rule, word-boundary keywords, calculation needs figures, 3+ questions, >300 chars). `/ask` routes gpt-4.1-mini ↔ gpt-4o (UK regional Standard, Terraform, pinned), returns + logs route/reason (PR #21)
+- [x] Cost fix: UK **regional** prices (gpt-4.1-mini $0.484/$1.936, gpt-4o $3.025/$12.10 per 1M); old global defaults under-reported by 21%
+- [x] Golden set v1 (30 cases, 17 easy / 13 hard, learner-written) + judge prompt `answer-judge` v1 (learner draft, revised: anchored 1–5 scale, explicit auto-fails, inputs as data) + `evals/run_ask.py` (both models, gpt-4o judge, string checks)
+- [x] Content-filter handling: Prompt Shields blocked the *judge* on injection cases; `/ask` now returns 400 (not 500) when the filter blocks a request
+- **Eval v1 (2026-12-05):** small 90% @ $0.39/1k req, p50 0.9 s · strong 100% @ $2.63/1k, p50 4.1 s · routed 93% @ $1.21/1k. Router caught 1 of 3 small-model failures. First run said 60%/60%: 9 cases failed on **grader bugs** (forbidden words echoed from the question, curly apostrophes, "Using Tom's numbers" made both models refuse). Judge missed a health-detail leak (ka-008) that a string check caught
+- [ ] ADR-002 model selection (learner): residency vs currency; router vs prompt fix vs strong-only, from these numbers
+- [ ] Caveats to carry: judge = gpt-4o grading its own answers (self-preference bias); 30 cases; 3 answers unjudged (filtered)
+
+
 Cert link: AI-103 "Plan and manage an Azure AI solution" (identity, RBAC, deployment).
 - [x] ADR-001 hosting + registry (learner draft 4/10 → rewritten as model answer): **Container Apps + ACR Basic** (~£4/month). Lessons: same columns for every option, decision cites drivers, revisit triggers are concrete events with a price (2026-12-04)
 - [x] Bootstrap `infra/bootstrap/bootstrap.ps1`: state storage `stmeridiantfe00a66` (keys off, versioned), GitHub identity `id-meridian-github` (UAMI, OIDC federated credential), GitHub env `dev` (main only) + variables. Snags: resource providers unregistered on new subscription ("SubscriptionNotFound"); repo uses GitHub's **immutable OIDC subject** (`repo:owner@id/repo@id`) → AADSTS700213 until fixed

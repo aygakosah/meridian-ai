@@ -39,6 +39,15 @@ class ModelOutputError(Exception):
     """The model answered but gave no usable structured output (refused, cut off, filtered)."""
 
 
+class ContentFilteredError(ModelOutputError):
+    """Azure's content filter (e.g. Prompt Shields) blocked the request. Not our bug, not
+    worth retrying: the caller should tell the user, or route it to a person."""
+
+
+def _is_content_filter(err: openai.BadRequestError) -> bool:
+    return err.code == "content_filter"
+
+
 @dataclass(frozen=True)
 class ChatResult:
     text: str
@@ -63,7 +72,7 @@ class ChatClient(Protocol):
     ) -> ChatResult: ...
 
     async def parse[T: BaseModel](
-        self, system: str, user: str, schema: type[T]
+        self, system: str, user: str, schema: type[T], deployment: str | None = None
     ) -> ParsedResult[T]: ...
 
 
@@ -106,6 +115,10 @@ class FoundryChatClient:
             )
         except _TEMPORARY_ERRORS as err:
             raise ModelUnavailableError(type(err).__name__) from err
+        except openai.BadRequestError as err:
+            if _is_content_filter(err):
+                raise ContentFilteredError("content_filter") from err
+            raise
 
         latency_ms = int((time.perf_counter() - start) * 1000)
         usage = response.usage
@@ -117,13 +130,15 @@ class FoundryChatClient:
             latency_ms=latency_ms,
         )
 
-    async def parse[T: BaseModel](self, system: str, user: str, schema: type[T]) -> ParsedResult[T]:
+    async def parse[T: BaseModel](
+        self, system: str, user: str, schema: type[T], deployment: str | None = None
+    ) -> ParsedResult[T]:
         """Structured output: the SDK sends `schema` as a strict JSON schema and the model is
         constrained to match it; the reply comes back as a validated `schema` instance."""
         start = time.perf_counter()
         try:
             response = await self._client.chat.completions.parse(
-                model=self._deployment,
+                model=deployment or self._deployment,
                 messages=[
                     {"role": "system", "content": system},
                     {"role": "user", "content": user},
@@ -134,6 +149,10 @@ class FoundryChatClient:
             )
         except _TEMPORARY_ERRORS as err:
             raise ModelUnavailableError(type(err).__name__) from err
+        except openai.BadRequestError as err:
+            if _is_content_filter(err):
+                raise ContentFilteredError("content_filter") from err
+            raise
         except (openai.LengthFinishReasonError, openai.ContentFilterFinishReasonError) as err:
             raise ModelOutputError(type(err).__name__) from err
 
