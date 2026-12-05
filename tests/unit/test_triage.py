@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from services.knowledge.app import create_app
 from services.knowledge.llm import ChatResult, ModelOutputError, ModelUnavailableError, ParsedResult
 from services.knowledge.settings import Settings
-from services.knowledge.triage import TEAM_BY_CATEGORY, route, wrap_email
+from services.knowledge.triage import TEAM_BY_CATEGORY, route, verify_order_id, wrap_email
 from services.knowledge.triage_schema import Category, TicketTriage
 
 SETTINGS = Settings(azure_endpoint="https://example.invalid")
@@ -111,3 +111,22 @@ def test_wrap_email_strips_tags_the_sender_typed(tag: str) -> None:
     assert wrapped.count("</email>") == 1
     assert wrapped.endswith("</email>")
     assert "[tag removed]" in wrapped
+
+
+@pytest.mark.parametrize(
+    ("email", "kept"),
+    [
+        ("crushed boxes on SO-120017", "SO-120017"),
+        ("crushed boxes on so-120017", None),  # model "fixed" the case: not in the email
+        ("crushed boxes, no order number", None),  # model invented one
+    ],
+)
+def test_verify_order_id_keeps_only_ids_copied_from_the_email(email: str, kept: str | None) -> None:
+    triage = TicketTriage.model_validate(CANNED)  # order_id SO-120017
+    assert verify_order_id(triage, email).order_id == kept
+
+
+def test_triage_drops_order_id_not_in_email() -> None:
+    with make_client(FakeTriageClient()) as client:
+        response = client.post("/triage", json={"email": "6 of 40 boxes crushed, so-120017"})
+    assert response.json()["triage"]["order_id"] is None

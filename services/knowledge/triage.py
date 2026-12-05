@@ -5,6 +5,7 @@ exactly the same path.
 """
 
 import re
+from dataclasses import replace
 
 from services.knowledge.llm import ChatClient, ParsedResult
 from services.knowledge.prompts import Prompt
@@ -34,7 +35,20 @@ def route(triage: TicketTriage) -> str:
     return TEAM_BY_CATEGORY[triage.category]
 
 
+def verify_order_id(triage: TicketTriage, email: str) -> TicketTriage:
+    """Keep order_id only if it appears in the email exactly as returned.
+
+    The schema checks the *format*; it can't check the ID was copied rather than
+    reformatted or invented (eval case tri-016: "so-104999" came back as "SO-104999").
+    A wrong ID means acting on someone else's order, so code enforces this, not the prompt.
+    """
+    if triage.order_id is not None and triage.order_id not in email:
+        return triage.model_copy(update={"order_id": None})
+    return triage
+
+
 async def triage_email(
     client: ChatClient, prompt: Prompt, email: str
 ) -> ParsedResult[TicketTriage]:
-    return await client.parse(system=prompt.text, user=wrap_email(email), schema=TicketTriage)
+    result = await client.parse(system=prompt.text, user=wrap_email(email), schema=TicketTriage)
+    return replace(result, value=verify_order_id(result.value, email))
