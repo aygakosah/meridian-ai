@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 
 from services.knowledge.llm import (
     ChatClient,
+    ContentFilteredError,
     FoundryChatClient,
     ModelOutputError,
     ModelUnavailableError,
@@ -143,6 +144,12 @@ def create_app(client: ChatClient | None = None, settings: Settings | None = Non
         except ModelUnavailableError as err:
             logger.warning("model unavailable: %s", err)
             raise HTTPException(status_code=503, detail="Model busy, try again shortly") from err
+        except ContentFilteredError as err:
+            # Counted, never logged with the text: these are worth reviewing as a trend.
+            logger.warning("ask blocked by content filter route=%s", decision.route)
+            raise HTTPException(
+                status_code=400, detail="This request was blocked by the content safety filter"
+            ) from err
 
         cost = cost_usd(result.input_tokens, result.output_tokens, cfg, strong=strong)
         # One structured line per call (OpenTelemetry GenAI traces replace this in Week 9).

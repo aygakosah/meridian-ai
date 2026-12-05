@@ -1,0 +1,66 @@
+# ADR-002: Model selection for the staff assistant (`/ask`) and data residency
+
+- Status: Proposed. Decision 1 awaits Priya Shah (CTO). **Decision 2 is blocked until customer contracts are reviewed** (Priya, legal, Helen Marsh, CISO)
+- Date: 2026-12-05
+- Deciders: Gideon Akosah (proposer), Priya Shah (approver), Helen Marsh (security sign-off)
+- Related: `docs/architecture/week3-router.md`, `evals/run_ask.py`, `docs/field/discovery-01.md` (question 11), ADR-001
+
+## Context
+`/ask` answers internal staff questions. Two questions need deciding:
+
+1. **Which model answers each question.** We have two chat models that process data in the UK: gpt-4.1-mini (small, cheap) and gpt-4o (stronger, about 6.5× the price per token). A rules-based router (`services/knowledge/router.py`) can send hard questions to gpt-4o and everything else to gpt-4.1-mini.
+2. **Where model processing happens after April 2027.** Customer contracts require UK data processing (discovery-01). In UK South, only gpt-4.1-mini and gpt-4o are offered as regional Standard deployments, which process prompts in the UK. **Both retire on 14 April 2027.** Every newer model (gpt-4.1, gpt-5.x, gpt-6.x) and Foundry's managed model router are Global Standard only. With Global Standard, data at rest stays in the UK, but prompts may be processed in any region where the model runs. Data Zone deployments (EU or US) aren't offered for these models on our account, and wouldn't be UK processing anyway.
+
+**Evidence: eval v1 (2026-12-05).** 30 golden cases, judged by gpt-4o, plus string checks for hard facts. Prices are UK South regional list prices.
+
+| Setup | Pass rate | Mean score (1–5) | Cost per 1,000 questions | p50 latency | p95 latency |
+|---|---|---|---|---|---|
+| gpt-4.1-mini only | 90% | 4.79 | $0.39 | 0.9 s | 1.5 s |
+| gpt-4o only | 100% | 4.96 | $2.63 | 4.1 s | 6.3 s |
+| **Routed (rules v1)** | **93%** | 4.79 | **$1.21** | 1.3 s | 4.8 s |
+
+The router sent 33% of questions to gpt-4o. The two models disagreed on 3 cases, and the router chose correctly on 1 of them.
+
+## Decision drivers
+1. **Answer quality and safety.** Never invent Meridian policy. Never repeat personal data. Priya needs provable accuracy for the 18 March board meeting.
+2. **Cost per question:** visible and predictable, within a production run cost of under ~£3k/month.
+3. **Latency:** staff use it live, for example on the phone to a customer.
+4. **Data residency:** UK processing is a contractual requirement today.
+5. **Continuity:** the service must not stop when a model retires.
+
+## Options considered
+
+### 1. Which model answers `/ask`
+| Option | Quality (eval v1) | Cost per 1k questions | Latency (p50) | Pros | Cons |
+|---|---|---|---|---|---|
+| gpt-4.1-mini only | 90% | $0.39 | 0.9 s | Cheapest and fastest; simplest | Failed 3 cases: one repeated a health detail, one invented a Meridian example, one answered an off-topic question |
+| gpt-4o only | 100% | $2.63 (6.7×) | 4.1 s | Best quality | 6.7× the cost and 4.7× slower for +10 points; the judge is also gpt-4o, which may flatter it |
+| **Routed (rules v1)** | **93%** | **$1.21 (3.1×)** | 1.3 s | Most easy questions stay cheap and fast; hard ones get the stronger model; route and reason are logged per question | Router v1 caught only 1 of the 3 cases where the model mattered; one more component to tune and test |
+| Fix the prompt first, then small only | Not measured yet | ~$0.39 | ~0.9 s | All 3 small-model failures look fixable in the prompt | Unproven until eval v2 |
+
+### 2. Where processing happens after 14 April 2027
+| Option | Residency | Model availability | Cost | Pros | Cons |
+|---|---|---|---|---|---|
+| Stay on UK regional Standard | UK processing ✅ | Only 2 models today, both retiring 14 Apr 2027; nothing announced to replace them | Regional prices (~21% above Global) | Meets the contracts as written | **Service stops in April 2027 unless Microsoft adds UK models**, which can't be relied on |
+| **Global Standard** | Data stored in the UK; processing may be anywhere | All current and future models, including Foundry's managed router | ~21% cheaper per token | Continuity; newer, better models; lower cost | **Breaks the current UK-processing clause** unless contracts allow it or customers agree; needs Helen's review of Microsoft's data terms |
+| Split by data class: UK regional where possible for customer data, Global for internal content | Mixed | Mixed | Mixed | Limits exposure | Two configurations to run; the UK side still ends in April 2027 |
+
+## Decision
+1. **Routed: gpt-4.1-mini by default, gpt-4o for hard questions.** gpt-4.1-mini already passes 90% at $0.39 per 1,000 questions. Routing keeps most questions at that price while hard ones (drafts, calculations, multi-part questions) get the stronger model. It costs about half as much as gpt-4o for everything.
+2. **Recommend moving to Global Standard before 14 April 2027.** Staying regional means the service stops when both UK models retire, and nothing guarantees Microsoft will deploy new models for regional processing in the UK. Global Standard keeps the service running, gives access to newer models, and is about 21% cheaper. **This needs approval and can't be decided by engineering:** it changes where customer data is processed, which the contracts currently restrict to the UK.
+
+## Consequences
+- Good: cost per question stays low (about $1.21 per 1,000, i.e. about £1, if the eval mix matches real traffic). Every answer logs its route and reason, so the routing decisions can be audited. There's a clear path past April 2027.
+- Bad: routing triples cost compared with gpt-4.1-mini alone, for +3 points on 30 cases. Router v1 misses 2 of the 3 cases where the model mattered.
+- **Conditions for decision 2:** (a) legal and Priya confirm which contracts contain the UK-processing clause, and whether customers must be notified or must consent; (b) Helen reviews Microsoft's data terms for Global Standard (no training on our data, data stored in the UK, abuse monitoring); (c) migration is planned to finish by **31 March 2027**; (d) if it's refused, an alternative must be agreed by **January 2027**.
+- **Revisit if:**
+  - **Prompt v2 brings gpt-4.1-mini to the routed pass rate or higher:** drop the router (simpler and 3× cheaper).
+  - The golden set grows to ~100 cases and the gap between models changes by more than 5 points.
+  - A judge from a different model family (or a human spot-check) disagrees with gpt-4o's scores. The current judge grades its own answers.
+  - Microsoft announces regional Standard models in UK South after April 2027: decision 2 may no longer be needed.
+  - Real traffic sends far more than 33% of questions to gpt-4o: costs grow towards the gpt-4o-only line.
+
+## Known limitations of the evidence
+- 30 cases: each case is about 3 points, so differences of one or two cases are within the noise.
+- The judge is gpt-4o grading gpt-4o's answers (self-preference bias).
+- 3 answers weren't judged because Azure's content filter blocked the judge's input (injection test cases). They were checked with string checks only.

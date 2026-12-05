@@ -37,3 +37,7 @@
 | Structured output | The API is given a JSON schema and the model is constrained to reply in exactly that shape. Guarantees the *shape*, not that the values are right. |
 | Golden set | A fixed list of inputs with the correct answers, labelled by people. Every prompt or model change is scored against it, so "better" is a number. |
 | Prompt injection | Text inside the input (an email, a document) that tries to give the model new instructions. Defend with clear data boundaries, rules in the system prompt, and code that doesn't trust the model's output blindly. |
+| Model router | Code (or a model) that sends each request to the cheapest model able to handle it well. Worth it only if the eval shows the strong model is meaningfully better on the requests routed to it. |
+| LLM-as-judge | A second model scores answers against a description of good behaviour. Scales where people can't, but it has its own blind spots (it missed a health-detail leak that a string check caught), so check it against human judgement. |
+| Self-preference bias | A judge model tends to score its own model's answers higher. Mitigate by using a different model family as judge, or by spot-checking with people. |
+| Content filter / Prompt Shields | Azure's safety layer in front of the model. It can block a request (HTTP 400, code `content_filter`), e.g. a jailbreak attempt. Treat it as an expected outcome, not a server error. |

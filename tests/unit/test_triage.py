@@ -32,7 +32,9 @@ class FakeTriageClient:
     async def complete(self, system: str, user: str, deployment: str | None = None) -> ChatResult:
         raise AssertionError("/triage must use structured output")
 
-    async def parse[T: BaseModel](self, system: str, user: str, schema: type[T]) -> ParsedResult[T]:
+    async def parse[T: BaseModel](
+        self, system: str, user: str, schema: type[T], deployment: str | None = None
+    ) -> ParsedResult[T]:
         self.calls.append((system, user))
         if self.error is not None:
             raise self.error
