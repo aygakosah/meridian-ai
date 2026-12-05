@@ -24,13 +24,12 @@ from services.knowledge.triage import triage_email
 
 FIELDS = ["category", "urgency", "order_id", "needs_human"]
 
-# Minimum accuracy per field (0.0–1.0) before this eval fails.
-# TODO(learner): leave empty for the first run (report only), then set these from the
-# baseline and your recommendation to Priya. Example shape: {"category": 0.9, ...}
+# Minimum accuracy per field (0.0–1.0) before this eval fails. Learner's recommendation to
+# Priya, 2026-12-05, from prompt v3 on 22 cases (one case = 4.5%).
 THRESHOLDS: dict[str, float] = {
-    "category": 0.85,
-    "urgency": 0.9,
-    "order_id": 0.8,
+    "category": 0.95,
+    "urgency": 0.87,
+    "order_id": 1.0,  # also enforced in code (verify_order_id)
     "needs_human": 0.95,
 }
 
