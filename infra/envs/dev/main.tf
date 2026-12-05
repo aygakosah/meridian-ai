@@ -62,3 +62,26 @@ resource "azurerm_cognitive_deployment" "gpt41_mini" {
     capacity = 10         # thousand tokens per minute: a ceiling, not a charge
   }
 }
+
+# "Strong" model for the router (Week 3). The only stronger chat model with UK regional
+# processing (ADR-002). Pay per token: no cost when idle.
+resource "azurerm_cognitive_deployment" "gpt4o" {
+  name                   = "gpt-4o"
+  cognitive_account_id   = azurerm_cognitive_account.foundry.id
+  rai_policy_name        = "Microsoft.DefaultV2"
+  version_upgrade_option = "NoAutoUpgrade" # pinned: eval results must describe the model we run
+
+  model {
+    format  = "OpenAI"
+    name    = "gpt-4o"
+    version = "2024-11-20" # retires 14 Apr 2027, same day as gpt-4.1-mini (ADR-002)
+  }
+
+  sku {
+    name     = "Standard" # regional: prompts processed in UK South
+    capacity = 10
+  }
+
+  # Azure rejects parallel changes to deployments on one account; do them one at a time.
+  depends_on = [azurerm_cognitive_deployment.gpt41_mini]
+}

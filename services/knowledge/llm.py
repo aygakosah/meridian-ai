@@ -58,7 +58,9 @@ class ParsedResult[T: BaseModel]:
 
 
 class ChatClient(Protocol):
-    async def complete(self, system: str, user: str) -> ChatResult: ...
+    async def complete(
+        self, system: str, user: str, deployment: str | None = None
+    ) -> ChatResult: ...
 
     async def parse[T: BaseModel](
         self, system: str, user: str, schema: type[T]
@@ -89,11 +91,12 @@ class FoundryChatClient:
             max_retries=3,  # SDK retries 429/5xx/timeouts with exponential backoff
         )
 
-    async def complete(self, system: str, user: str) -> ChatResult:
+    async def complete(self, system: str, user: str, deployment: str | None = None) -> ChatResult:
+        """`deployment` overrides the default (small) model, e.g. for the router."""
         start = time.perf_counter()
         try:
             response = await self._client.chat.completions.create(
-                model=self._deployment,
+                model=deployment or self._deployment,
                 messages=[
                     {"role": "system", "content": system},
                     {"role": "user", "content": user},
