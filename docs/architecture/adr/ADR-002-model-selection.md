@@ -64,3 +64,12 @@ The router sent 33% of questions to gpt-4o. The two models disagreed on 3 cases,
 - 30 cases: each case is about 3 points, so differences of one or two cases are within the noise.
 - The judge is gpt-4o grading gpt-4o's answers (self-preference bias).
 - 3 answers weren't judged because Azure's content filter blocked the judge's input (injection test cases). They were checked with string checks only.
+
+## Evidence update (2026-12-05, prompt experiments)
+| System prompt | small | strong | routed | Notes |
+|---|---|---|---|---|
+| v1 (served) | 90% | 100% | 93% | Baseline above |
+| v2 | 90% | 97% | 93% | Same 3 small-model failures |
+| v3 | 93% | 83% | 87% | gpt-4o over-refused calculations as "off-topic"; small failed different cases than v1 |
+
+On a single run, small with v3 (93%) meets the first revisit trigger. **We're not acting on it yet:** the cases that fail move from run to run, so a 1-case difference isn't evidence. Before changing the decision: run each configuration 3 times, and add a code guard for the non-negotiables (repeated health details, "typical" figures) so they don't depend on the prompt.

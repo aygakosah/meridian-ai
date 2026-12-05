@@ -10,6 +10,12 @@ Cert link: AI-103 "Foundry models, deployments, prompt engineering".
 - **Eval v1 (2026-12-05):** small 90% @ $0.39/1k req, p50 0.9 s · strong 100% @ $2.63/1k, p50 4.1 s · routed 93% @ $1.21/1k. Router caught 1 of 3 small-model failures. First run said 60%/60%: 9 cases failed on **grader bugs** (forbidden words echoed from the question, curly apostrophes, "Using Tom's numbers" made both models refuse). Judge missed a health-detail leak (ka-008) that a string check caught
 - [x] ADR-002 model selection (learner decisions, Claude wrote it up, 2026-12-05): **routed** for `/ask`; **recommend Global Standard before 14 Apr 2027**, blocked on contract review (Priya, legal, Helen). Status Proposed
 - [ ] Caveats to carry: judge = gpt-4o grading its own answers (self-preference bias); 30 cases; 3 answers unjudged (filtered)
+- [x] Prompt experiments (2026-12-05), served prompt stays **v1**:
+  - v2 (learner: example claim + 2 self-check lines): small 90%, **same 3 failures**. Generic restatements of rules the model already had change nothing
+  - v3 (Claude: Meridian-named examples count as claims, wrong/right contrast, off-topic definition, final checklist): small **93%** (mean 4.93, best yet) but **gpt-4o fell to 83%**: it treated pricing calculations as off-topic (**over-refusal**). Small also gave "typically 14 to 30 days" once (ka-002, the old chatbot's exact failure) and still repeated "back injury" (ka-008)
+  - Caught twice: test-set phrases in the prompt ("back injury", "books, films, recipes") = teaching to the test; replaced before the final run
+  - **Lessons:** failures move between single runs of 30 cases, so 90% vs 93% is noise; one prompt affects the two models differently; non-negotiables (health details, "typical" figures) need a **code guard**, not more prompt text
+- [ ] Next: run each config 3× to measure noise before acting on ADR-002's revisit trigger; output guard for sensitive terms repeated from the question
 
 
 Cert link: AI-103 "Plan and manage an Azure AI solution" (identity, RBAC, deployment).
