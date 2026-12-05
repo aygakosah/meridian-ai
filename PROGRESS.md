@@ -15,7 +15,9 @@ Cert link: AI-103 "Foundry models, deployments, prompt engineering".
   - v3 (Claude: Meridian-named examples count as claims, wrong/right contrast, off-topic definition, final checklist): small **93%** (mean 4.93, best yet) but **gpt-4o fell to 83%**: it treated pricing calculations as off-topic (**over-refusal**). Small also gave "typically 14 to 30 days" once (ka-002, the old chatbot's exact failure) and still repeated "back injury" (ka-008)
   - Caught twice: test-set phrases in the prompt ("back injury", "books, films, recipes") = teaching to the test; replaced before the final run
   - **Lessons:** failures move between single runs of 30 cases, so 90% vs 93% is noise; one prompt affects the two models differently; non-negotiables (health details, "typical" figures) need a **code guard**, not more prompt text
-- [ ] Next: run each config 3× to measure noise before acting on ADR-002's revisit trigger; output guard for sensitive terms repeated from the question
+- [x] Output guard (`services/knowledge/guard.py` + `ask.py`): NI numbers, invented emails/phones, health details repeated from the question, hedged "typical" durations → one corrective retry → safe fallback. `/ask` returns `guard`. Fixed ka-008 in all 3 runs (`retried`). Found its own gap in testing: strict HMRC NI letters missed `QQ123456C`
+- [x] 3-run eval, v1 + guard (2026-12-05, ~85p): **small 92% (90–93%) @ $0.41/1k · strong 96% (93–97%) @ $2.66/1k · routed 92% (90–93%) @ $1.21/1k**. Routed = small at 3× the cost: the router chose wrong on every case that mattered (ka-002, ka-020, ka-027 all routed small). Small always fails ka-020 (off-topic) and ka-027 (Meridian-named example), both of which v3 fixed for small
+- [ ] Learner decision: ADR-002 revisit trigger now met on 3 runs (small ≥ routed). Drop the router? Then v3 + small only, 3 runs (v3's gpt-4o over-refusal no longer matters if gpt-4o isn't used)
 
 
 Cert link: AI-103 "Plan and manage an Azure AI solution" (identity, RBAC, deployment).
