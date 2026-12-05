@@ -13,6 +13,7 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from services.knowledge.ask import answer_question
 from services.knowledge.llm import (
     ChatClient,
     ContentFilteredError,
@@ -37,6 +38,7 @@ class AskOut(BaseModel):
     answer: str
     route: str  # "small" or "strong"
     route_reason: str
+    guard: str  # "passed", "retried" (fixed on a second try) or "blocked" (safe fallback)
     prompt_id: str
     prompt_version: int
     model: str
@@ -138,9 +140,7 @@ def create_app(client: ChatClient | None = None, settings: Settings | None = Non
         strong = decision.route == "strong"
         deployment = cfg.strong_deployment if strong else cfg.deployment
         try:
-            result = await llm.complete(
-                system=prompt.text, user=body.question, deployment=deployment
-            )
+            result = await answer_question(llm, prompt, body.question, deployment)
         except ModelUnavailableError as err:
             logger.warning("model unavailable: %s", err)
             raise HTTPException(status_code=503, detail="Model busy, try again shortly") from err
@@ -155,10 +155,11 @@ def create_app(client: ChatClient | None = None, settings: Settings | None = Non
         # One structured line per call (OpenTelemetry GenAI traces replace this in Week 9).
         # The question and answer are NOT logged: they may contain personal data.
         logger.info(
-            "llm_call route=%s reason=%r prompt=%s v%d model=%s in=%d out=%d cost_usd=%.6f "
-            "latency_ms=%d",
+            "llm_call route=%s reason=%r guard=%s prompt=%s v%d model=%s in=%d out=%d "
+            "cost_usd=%.6f latency_ms=%d",
             decision.route,
             decision.reason,
+            result.guard,
             prompt.id,
             prompt.version,
             result.model,
@@ -171,6 +172,7 @@ def create_app(client: ChatClient | None = None, settings: Settings | None = Non
             answer=result.text,
             route=decision.route,
             route_reason=decision.reason,
+            guard=result.guard,
             prompt_id=prompt.id,
             prompt_version=prompt.version,
             model=result.model,
