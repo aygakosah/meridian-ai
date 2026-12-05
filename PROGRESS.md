@@ -1,5 +1,5 @@
 # Progress
-Current week: 2 (started early, 4 Dec) | Phase: 1 – Foundations | Mode: teach (fast on fundamentals)
+Current week: 2 done (5 Dec, tagged v0.2.0, ~9 days ahead); Week 3 next | Phase: 1 – Foundations | Mode: teach (fast on fundamentals)
 
 ## This week (Week 2: 14–20 Dec, platform on Azure + structured output)
 Cert link: AI-103 "Plan and manage an Azure AI solution" (identity, RBAC, deployment).
@@ -50,6 +50,8 @@ Learner profile: Python beginner, no API/Docker/CI/IaC experience, LLMs via chat
 5. **AI-103 decision gate in Week 6:** sit in Week 7 if the official practice assessment is ≥ 75%, otherwise move the exam to Week 8–9 (it does not block the build).
 6. **AB-100 depends on AI-103.** AB-100 (expert) needs one associate cert. A Microsoft Q&A answer (Aug 2026) lists AI-103 as qualifying. **Verify on the official certification page before booking.**
 7. **Cost guard:** AI Search (Basic ≈ £60+/month) and API Management (non-Consumption tiers) can bust a £50 budget on their own. Use the free/Consumption tiers or create→use→destroy the same day. Confirm prices with the Azure pricing calculator before each one.
+
+8. **2026-12-05 decision: keep this adjusted plan** (option B) rather than going back to the original order, although Week 2 finished 9 days early. Week 3 stays the model router at a relaxed pace. The time gained goes to a buffer and to growing the triage test set to ~100 emails (owed to Priya by 18 Dec). RAG stays in Weeks 4–5, because RAG is the most demanding part of Phase 1. OTel GenAI tracing stays in Week 9; Week 3 has token and cost logging only.
 
 **Week-by-week (adjusted)**
 
