@@ -17,7 +17,8 @@ Cert link: AI-103 "Foundry models, deployments, prompt engineering".
   - **Lessons:** failures move between single runs of 30 cases, so 90% vs 93% is noise; one prompt affects the two models differently; non-negotiables (health details, "typical" figures) need a **code guard**, not more prompt text
 - [x] Output guard (`services/knowledge/guard.py` + `ask.py`): NI numbers, invented emails/phones, health details repeated from the question, hedged "typical" durations → one corrective retry → safe fallback. `/ask` returns `guard`. Fixed ka-008 in all 3 runs (`retried`). Found its own gap in testing: strict HMRC NI letters missed `QQ123456C`
 - [x] 3-run eval, v1 + guard (2026-12-05, ~85p): **small 92% (90–93%) @ $0.41/1k · strong 96% (93–97%) @ $2.66/1k · routed 92% (90–93%) @ $1.21/1k**. Routed = small at 3× the cost: the router chose wrong on every case that mattered (ka-002, ka-020, ka-027 all routed small). Small always fails ka-020 (off-topic) and ka-027 (Meridian-named example), both of which v3 fixed for small
-- [ ] Learner decision: ADR-002 revisit trigger now met on 3 runs (small ≥ routed). Drop the router? Then v3 + small only, 3 runs (v3's gpt-4o over-refusal no longer matters if gpt-4o isn't used)
+- [x] Learner decision (2026-12-05): **drop the router**. v3 + gpt-4.1-mini only, 3 runs: **99% (97–100%) @ $0.48/1k**. v3 is now the served prompt, `KA_ROUTER_ENABLED=false` by default; ADR-002 decision 1 revised (1b). gpt-4o is kept as the eval judge
+- [ ] Investigate latency: p50 ~4.5–5 s in eval runs vs ~1 s in spaced calls, same for v1 and v3 (deployment variance?), with tracing in Week 9
 
 
 Cert link: AI-103 "Plan and manage an Azure AI solution" (identity, RBAC, deployment).

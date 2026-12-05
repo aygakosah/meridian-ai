@@ -90,7 +90,7 @@ def test_health_reports_prompt_version() -> None:
     assert response.json() == {
         "status": "ok",
         "prompt_id": "knowledge-assistant.system",
-        "prompt_version": 1,
+        "prompt_version": 3,
     }
 
 
@@ -102,7 +102,7 @@ def test_ask_sends_system_prompt_and_question() -> None:
     assert response.status_code == 200
     body = response.json()
     assert body["answer"] == "OTIF means On Time In Full."
-    assert body["prompt_version"] == 1
+    assert body["prompt_version"] == 3
     assert body["input_tokens"] == 1000
     assert body["cost_usd"] == pytest.approx(0.001452)  # 1000*0.484/1M + 500*1.936/1M
     assert body["route"] == "small"
@@ -133,7 +133,7 @@ def test_ask_logs_usage_but_not_the_question(caplog: pytest.LogCaptureFixture) -
         client.post("/ask", json={"question": "Sam Taylor QQ123456C"})
 
     assert "in=1000 out=500" in caplog.text
-    assert "v1" in caplog.text
+    assert "knowledge-assistant.system v3" in caplog.text
     assert "QQ123456C" not in caplog.text
 
 
@@ -154,10 +154,13 @@ def test_cost_calculation() -> None:
 HARD_QUESTION = "Draft a reply to a customer whose order SO-104233 is late."
 
 
-def test_ask_routes_hard_question_to_strong_model(caplog: pytest.LogCaptureFixture) -> None:
+ROUTER_ON = Settings(azure_endpoint="https://example.invalid", router_enabled=True)
+
+
+def test_router_on_sends_hard_question_to_strong(caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level(logging.INFO, logger="knowledge")
     fake = FakeChatClient()
-    with make_client(fake) as client:
+    with TestClient(create_app(client=fake, settings=ROUTER_ON)) as client:
         body = client.post("/ask", json={"question": HARD_QUESTION}).json()
 
     assert fake.deployments == ["gpt-4o"]
@@ -168,20 +171,21 @@ def test_ask_routes_hard_question_to_strong_model(caplog: pytest.LogCaptureFixtu
     assert "SO-104233" not in caplog.text
 
 
-def test_ask_easy_question_uses_small_model() -> None:
+def test_router_on_sends_easy_question_to_small() -> None:
     fake = FakeChatClient()
-    with make_client(fake) as client:
+    with TestClient(create_app(client=fake, settings=ROUTER_ON)) as client:
         client.post("/ask", json={"question": "What does OTIF mean?"})
     assert fake.deployments == ["gpt-4.1-mini"]
 
 
-def test_router_can_be_disabled() -> None:
+def test_router_is_off_by_default() -> None:
+    """ADR-002: every question goes to gpt-4.1-mini, even ones the rules call hard."""
     fake = FakeChatClient()
-    settings = Settings(azure_endpoint="https://example.invalid", router_enabled=False)
-    with TestClient(create_app(client=fake, settings=settings)) as client:
+    with make_client(fake) as client:
         body = client.post("/ask", json={"question": HARD_QUESTION}).json()
     assert fake.deployments == ["gpt-4.1-mini"]
     assert body["route"] == "small"
+    assert body["route_reason"] == "router off (ADR-002)"
 
 
 def test_ask_returns_400_when_content_filter_blocks() -> None:

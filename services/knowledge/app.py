@@ -135,7 +135,7 @@ def create_app(client: ChatClient | None = None, settings: Settings | None = Non
         decision = (
             route_question(body.question)
             if cfg.router_enabled
-            else RouteDecision(route="small", reason="router disabled")
+            else RouteDecision(route="small", reason="router off (ADR-002)")
         )
         strong = decision.route == "strong"
         deployment = cfg.strong_deployment if strong else cfg.deployment
