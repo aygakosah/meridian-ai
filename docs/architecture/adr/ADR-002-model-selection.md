@@ -73,3 +73,12 @@ The router sent 33% of questions to gpt-4o. The two models disagreed on 3 cases,
 | v3 | 93% | 83% | 87% | gpt-4o over-refused calculations as "off-topic"; small failed different cases than v1 |
 
 On a single run, small with v3 (93%) meets the first revisit trigger. **We're not acting on it yet:** the cases that fail move from run to run, so a 1-case difference isn't evidence. Before changing the decision: run each configuration 3 times, and add a code guard for the non-negotiables (repeated health details, "typical" figures) so they don't depend on the prompt.
+
+## Evidence update 2 (2026-12-05, 3 runs, prompt v1 + output guard)
+| Setup | Pass rate min / mean / max | Cost per 1k questions |
+|---|---|---|
+| gpt-4.1-mini only | 90% / 92% / 93% | $0.41 |
+| gpt-4o only | 93% / 96% / 97% | $2.66 |
+| Routed (rules v1) | 90% / 92% / 93% | $1.21 |
+
+Routing gives **the same quality as gpt-4.1-mini alone at 3× the cost**: on every case where the model mattered (ka-002, ka-020, ka-027), the router sent the question to the small model. The first revisit trigger ("small at or above routed") is met across 3 runs, not one. The output guard fixed the repeated health detail (ka-008) in every run. **A decision is pending from the proposer.**
