@@ -133,12 +133,16 @@ def summarise(rows: list[dict[str, Any]]) -> dict[str, float]:
     }
 
 
+def present(results: list[dict[str, Any]]) -> list[str]:
+    """Which models this run evaluated (--models)."""
+    return [m for m in ("small", "strong") if m in results[0]]
+
+
 def configs_of(results: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
-    return {
-        "small": [r["small"] for r in results],
-        "strong": [r["strong"] for r in results],
-        "routed": [r[r["route"]] for r in results],
-    }
+    configs = {m: [r[m] for r in results] for m in present(results)}
+    if len(configs) == 2:  # routing needs both models' answers
+        configs["routed"] = [r[r["route"]] for r in results]
+    return configs
 
 
 async def run_eval(
@@ -147,8 +151,8 @@ async def run_eval(
     settings: Settings,
     prompt: Prompt,
     judge_prompt: Prompt,
+    models: dict[str, str],
 ) -> list[dict[str, Any]]:
-    models = {"small": settings.deployment, "strong": settings.strong_deployment}
     results: list[dict[str, Any]] = []
     for i, case in enumerate(cases, 1):  # sequential: 10K TPM per deployment
         print(f"  {i}/{len(cases)} {case['id']}", file=sys.stderr)
@@ -180,16 +184,18 @@ def print_run(results: list[dict[str, Any]]) -> dict[str, dict[str, float]]:
             f"{s['p50_ms']:7d} {s['p95_ms']:7d}"
         )
 
-    for m in ("small", "strong"):
+    models = present(results)
+    for m in models:
         acted = [
-            f"{r['id']}:{r[m]['guard']}({','.join(r[m]['guard_codes'])})"
+            f"{r['id']}:{r[m]['guard']}({','.join(r[m].get('guard_codes', []))})"
             for r in results
             if r[m]["guard"] in ("retried", "blocked")
         ]
         print(f"  guard on {m}: {acted or 'no violations'}")
 
-    print("\n  disagreements (where the model choice mattered):")
-    for r in results:
+    if len(models) == 2:
+        print("\n  disagreements (where the model choice mattered):")
+    for r in results if len(models) == 2 else []:
         s, g = r["small"]["passed"], r["strong"]["passed"]
         if s != g:
             better = "strong" if g else "small"
@@ -198,17 +204,15 @@ def print_run(results: list[dict[str, Any]]) -> dict[str, dict[str, float]]:
                 f"    {r['id']} [{r['difficulty']}] only {better} passed; routed {r['route']}: {ok}"
             )
     for r in results:
-        if not r["small"]["passed"] and not r["strong"]["passed"]:
-            reason = r["strong"].get("reasoning", "")[:100]
-            print(f"  failed on both: {r['id']} [{r['category']}]: {reason}")
+        if not any(r[m]["passed"] for m in models):
+            reason = r[models[-1]].get("reasoning", "")[:100]
+            print(f"  failed ({'/'.join(models)}): {r['id']} [{r['category']}]: {reason}")
 
-    unjudged = [
-        f"{r['id']}/{m}" for r in results for m in ("small", "strong") if r[m]["score"] is None
-    ]
+    unjudged = [f"{r['id']}/{m}" for r in results for m in models if r[m]["score"] is None]
     if unjudged:
         print(f"  not judged (filtered; string checks only): {unjudged}")
-    judge_cost = sum(r[m].get("judge_cost_usd", 0.0) for r in results for m in ("small", "strong"))
-    answer_cost = sum(r[m]["cost_usd"] for r in results for m in ("small", "strong"))
+    judge_cost = sum(r[m].get("judge_cost_usd", 0.0) for r in results for m in models)
+    answer_cost = sum(r[m]["cost_usd"] for r in results for m in models)
     print(f"  run cost: answers ${answer_cost:.4f} + judge ${judge_cost:.4f}")
     return table
 
@@ -218,7 +222,7 @@ def print_across_runs(runs: list[list[dict[str, Any]]]) -> dict[str, Any]:
     summary: dict[str, Any] = {}
     print(f"\n=== across {len(runs)} runs (pass rate) ===")
     print(f"  {'config':<7} {'min':>6} {'mean':>6} {'max':>6} {'$/1k mean':>10}")
-    for name in ("small", "strong", "routed"):
+    for name in configs_of(runs[0]):
         rates = [summarise(configs_of(r)[name])["pass_rate"] for r in runs]
         costs = [summarise(configs_of(r)[name])["usd_per_1k"] for r in runs]
         summary[name] = {"pass_rates": rates, "usd_per_1k_mean": statistics.mean(costs)}
@@ -226,7 +230,7 @@ def print_across_runs(runs: list[list[dict[str, Any]]]) -> dict[str, Any]:
             f"  {name:<7} {min(rates):6.0%} {statistics.mean(rates):6.0%} {max(rates):6.0%} "
             f"{statistics.mean(costs):10.3f}"
         )
-    for m in ("small", "strong"):
+    for m in present(runs[0]):
         flaky = [
             case_id
             for case_id in [r["id"] for r in runs[0]]
@@ -250,6 +254,7 @@ async def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--golden", default="evals/golden/knowledge-assistant.v1.jsonl")
     parser.add_argument("--runs", type=int, default=1)
+    parser.add_argument("--models", default="small,strong", help="small, strong or small,strong")
     args = parser.parse_args()
 
     settings = Settings()  # type: ignore[call-arg]  # KA_AZURE_ENDPOINT from env or .env
@@ -259,13 +264,15 @@ async def main() -> int:
     cases = [json.loads(line) for line in lines if line.strip()]
     print(f"prompt {prompt.id} v{prompt.version}, {args.runs} run(s)")
 
+    deployments = {"small": settings.deployment, "strong": settings.strong_deployment}
+    models = {m: deployments[m] for m in args.models.split(",")}
     client = FoundryChatClient(settings)
     runs: list[list[dict[str, Any]]] = []
     tables = []
     try:
         for n in range(1, args.runs + 1):
             print(f"\n##### run {n}/{args.runs}")
-            results = await run_eval(cases, client, settings, prompt, judge_prompt)
+            results = await run_eval(cases, client, settings, prompt, judge_prompt, models)
             runs.append(results)
             tables.append(print_run(results))
     finally:

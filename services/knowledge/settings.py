@@ -14,7 +14,9 @@ class Settings(BaseSettings):
     azure_endpoint: str
     deployment: str = "gpt-4.1-mini"  # small model: default route and triage
     strong_deployment: str = "gpt-4o"  # router's "strong" route (UK regional, ADR-002)
-    router_enabled: bool = True  # False = everything goes to the small model
+    # Off since ADR-002 evidence update 2: routing matched gpt-4.1-mini's quality at 3x the
+    # cost across 3 eval runs. Kept behind a flag to re-test if the golden set changes.
+    router_enabled: bool = False
     prompt_id: str = "knowledge-assistant.system"
     prompt_version: int = 1
     triage_prompt_id: str = "ticket-triage.system"

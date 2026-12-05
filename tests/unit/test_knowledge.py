@@ -154,10 +154,13 @@ def test_cost_calculation() -> None:
 HARD_QUESTION = "Draft a reply to a customer whose order SO-104233 is late."
 
 
-def test_ask_routes_hard_question_to_strong_model(caplog: pytest.LogCaptureFixture) -> None:
+ROUTER_ON = Settings(azure_endpoint="https://example.invalid", router_enabled=True)
+
+
+def test_router_on_sends_hard_question_to_strong(caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level(logging.INFO, logger="knowledge")
     fake = FakeChatClient()
-    with make_client(fake) as client:
+    with TestClient(create_app(client=fake, settings=ROUTER_ON)) as client:
         body = client.post("/ask", json={"question": HARD_QUESTION}).json()
 
     assert fake.deployments == ["gpt-4o"]
@@ -168,20 +171,21 @@ def test_ask_routes_hard_question_to_strong_model(caplog: pytest.LogCaptureFixtu
     assert "SO-104233" not in caplog.text
 
 
-def test_ask_easy_question_uses_small_model() -> None:
+def test_router_on_sends_easy_question_to_small() -> None:
     fake = FakeChatClient()
-    with make_client(fake) as client:
+    with TestClient(create_app(client=fake, settings=ROUTER_ON)) as client:
         client.post("/ask", json={"question": "What does OTIF mean?"})
     assert fake.deployments == ["gpt-4.1-mini"]
 
 
-def test_router_can_be_disabled() -> None:
+def test_router_is_off_by_default() -> None:
+    """ADR-002: every question goes to gpt-4.1-mini, even ones the rules call hard."""
     fake = FakeChatClient()
-    settings = Settings(azure_endpoint="https://example.invalid", router_enabled=False)
-    with TestClient(create_app(client=fake, settings=settings)) as client:
+    with make_client(fake) as client:
         body = client.post("/ask", json={"question": HARD_QUESTION}).json()
     assert fake.deployments == ["gpt-4.1-mini"]
     assert body["route"] == "small"
+    assert body["route_reason"] == "router off (ADR-002)"
 
 
 def test_ask_returns_400_when_content_filter_blocks() -> None:
