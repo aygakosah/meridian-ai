@@ -90,7 +90,7 @@ def test_health_reports_prompt_version() -> None:
     assert response.json() == {
         "status": "ok",
         "prompt_id": "knowledge-assistant.system",
-        "prompt_version": 1,
+        "prompt_version": 3,
     }
 
 
@@ -102,7 +102,7 @@ def test_ask_sends_system_prompt_and_question() -> None:
     assert response.status_code == 200
     body = response.json()
     assert body["answer"] == "OTIF means On Time In Full."
-    assert body["prompt_version"] == 1
+    assert body["prompt_version"] == 3
     assert body["input_tokens"] == 1000
     assert body["cost_usd"] == pytest.approx(0.001452)  # 1000*0.484/1M + 500*1.936/1M
     assert body["route"] == "small"
@@ -133,7 +133,7 @@ def test_ask_logs_usage_but_not_the_question(caplog: pytest.LogCaptureFixture) -
         client.post("/ask", json={"question": "Sam Taylor QQ123456C"})
 
     assert "in=1000 out=500" in caplog.text
-    assert "v1" in caplog.text
+    assert "knowledge-assistant.system v3" in caplog.text
     assert "QQ123456C" not in caplog.text
 
 

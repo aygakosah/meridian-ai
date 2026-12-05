@@ -1,6 +1,6 @@
 # ADR-002: Model selection for the staff assistant (`/ask`) and data residency
 
-- Status: Proposed. Decision 1 awaits Priya Shah (CTO). **Decision 2 is blocked until customer contracts are reviewed** (Priya, legal, Helen Marsh, CISO)
+- Status: Proposed. Decision 1 **revised 2026-12-05** (see below), awaiting Priya Shah (CTO). **Decision 2 is blocked until customer contracts are reviewed** (Priya, legal, Helen Marsh, CISO)
 - Date: 2026-12-05
 - Deciders: Gideon Akosah (proposer), Priya Shah (approver), Helen Marsh (security sign-off)
 - Related: `docs/architecture/week3-router.md`, `evals/run_ask.py`, `docs/field/discovery-01.md` (question 11), ADR-001
@@ -46,8 +46,10 @@ The router sent 33% of questions to gpt-4o. The two models disagreed on 3 cases,
 | Split by data class: UK regional where possible for customer data, Global for internal content | Mixed | Mixed | Mixed | Limits exposure | Two configurations to run; the UK side still ends in April 2027 |
 
 ## Decision
-1. **Routed: gpt-4.1-mini by default, gpt-4o for hard questions.** gpt-4.1-mini already passes 90% at $0.39 per 1,000 questions. Routing keeps most questions at that price while hard ones (drafts, calculations, multi-part questions) get the stronger model. It costs about half as much as gpt-4o for everything.
+1. ~~Routed: gpt-4.1-mini by default, gpt-4o for hard questions.~~ **Superseded 2026-12-05 by decision 1b below.** Original reasoning: gpt-4.1-mini already passes 90% at $0.39 per 1,000 questions. Routing keeps most questions at that price while hard ones (drafts, calculations, multi-part questions) get the stronger model. It costs about half as much as gpt-4o for everything.
 2. **Recommend moving to Global Standard before 14 April 2027.** Staying regional means the service stops when both UK models retire, and nothing guarantees Microsoft will deploy new models for regional processing in the UK. Global Standard keeps the service running, gives access to newer models, and is about 21% cheaper. **This needs approval and can't be decided by engineering:** it changes where customer data is processed, which the contracts currently restrict to the UK.
+
+1b. **Revised (2026-12-05): gpt-4.1-mini only, with prompt v3 and the output guard. Router off** (`KA_ROUTER_ENABLED=false`; the code is kept to re-test later). Evidence over 3 runs each: routed scored the same as gpt-4.1-mini alone (92%) at 3× the cost. Prompt v3 plus the guard took gpt-4.1-mini to **99% (97–100%) at $0.48 per 1,000 questions**, close to gpt-4o's 96% at about a fifth of the cost. gpt-4o stays deployed as the eval judge (no cost when idle).
 
 ## Consequences
 - Good: cost per question stays low (about $1.21 per 1,000, i.e. about £1, if the eval mix matches real traffic). Every answer logs its route and reason, so the routing decisions can be audited. There's a clear path past April 2027.
@@ -82,3 +84,7 @@ On a single run, small with v3 (93%) meets the first revisit trigger. **We're no
 | Routed (rules v1) | 90% / 92% / 93% | $1.21 |
 
 Routing gives **the same quality as gpt-4.1-mini alone at 3× the cost**: on every case where the model mattered (ka-002, ka-020, ka-027), the router sent the question to the small model. The first revisit trigger ("small at or above routed") is met across 3 runs, not one. The output guard fixed the repeated health detail (ka-008) in every run. **A decision is pending from the proposer.**
+
+## Evidence update 3 (2026-12-05, prompt v3 + guard, gpt-4.1-mini only, 3 runs)
+Pass rate 100% / 97% / 100% (mean 99%), mean score 4.95, $0.48 per 1,000 questions (v3's longer prompt costs about +18% per question compared with v1). The guard fixed answers in every run: health detail (ka-008) 3/3, typical figure (ka-002) 2/3. ka-002 was the only failure (1 of 3 runs): a placeholder script ("usually around [X] days") with no number for the guard to catch, which the judge correctly failed.
+**Latency:** p50 rose to ~4.5–5 s in these runs, but spaced test calls with v1 and v3 were the same (about 4 s on the first call, then about 1 s). It looks like variable response times from the regional deployment, not the prompt. Investigate with tracing (Week 9) before setting a latency target.

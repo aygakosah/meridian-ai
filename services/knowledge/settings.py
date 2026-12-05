@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     # cost across 3 eval runs. Kept behind a flag to re-test if the golden set changes.
     router_enabled: bool = False
     prompt_id: str = "knowledge-assistant.system"
-    prompt_version: int = 1
+    prompt_version: int = 3  # v3: 99% over 3 eval runs on gpt-4.1-mini with the guard (ADR-002)
     triage_prompt_id: str = "ticket-triage.system"
     triage_prompt_version: int = 3  # bump only after the eval passes on the new version
     timeout_seconds: float = 30.0
