@@ -3,10 +3,10 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from pydantic import SecretStr
+from pydantic import BaseModel, SecretStr
 
 from services.knowledge.app import cost_usd, create_app
-from services.knowledge.llm import ChatResult, ModelUnavailableError
+from services.knowledge.llm import ChatResult, ModelUnavailableError, ParsedResult
 from services.knowledge.prompts import PromptError, load_prompt
 from services.knowledge.settings import Settings
 
@@ -31,6 +31,9 @@ class FakeChatClient:
             output_tokens=500,
             latency_ms=42,
         )
+
+    async def parse[T: BaseModel](self, system: str, user: str, schema: type[T]) -> ParsedResult[T]:
+        raise AssertionError("/ask never uses structured output")
 
 
 def make_client(fake: FakeChatClient) -> TestClient:
