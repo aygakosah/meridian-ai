@@ -50,3 +50,6 @@
 | Heading path | The headings above a chunk ("Customer Returns Policy > Return windows"). It's stored with the chunk for citations and often prepended before embedding, so the vector knows the topic. |
 | Layout model (Document Intelligence) | `prebuilt-layout`: turns PDF, DOCX or scans into text with structure (headings, tables, paragraphs), optionally as markdown. Billed per page; for DOCX, a page is 3,000 characters. |
 | Test fixture file | Saved real output (here, Document Intelligence markdown) used as test input, so tests check what the service returns without calling it on every run. |
+| Hybrid search | Running keyword (BM25) and vector search together and merging the rankings (AI Search uses Reciprocal Rank Fusion). Keywords catch exact terms like "SO-104233"; vectors catch paraphrases like "send back" for "return". |
+| Contextual chunk header | The document title and heading path put in front of a chunk's text before embedding, so a short chunk ("Not returnable") still carries its topic. |
+| Search filter | A condition applied by the search service (e.g. `status eq 'current'`) before ranking. Code enforces it, so it can't be talked around the way a prompt instruction can. |

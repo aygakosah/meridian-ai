@@ -59,6 +59,39 @@ Eight fictional Meridian documents, written as Markdown with metadata front matt
 | List markers (`1.`, `-`) are lost; each item becomes a plain paragraph | The steps stay in order, but "step 3" is no longer findable by its number. This fidelity loss is accepted for now. |
 | No metadata (status, audience, version) in the output | Metadata comes from `data/corpus/manifest.json` and is joined on by file name at ingestion. |
 
+## Ingestion (2026-12-06)
+`uv run python -m data.ingest`: upload DOCX to Blob → read back → layout (cached in `data/corpus/layout/`) → chunk → embed → index. It rebuilds both indexes from scratch each run.
+
+- **`meridian-docs-fixed`:** 17 chunks (800 characters, 100 overlap). **`meridian-docs-heading`:** 34 chunks.
+- Embeddings: 4,792 tokens for both strategies, about $0.0006.
+- **Contextual chunk header:** each chunk is embedded as "Title > heading path" plus the text. The header is used for the vector only; the stored `content` is the clean text.
+- Index: `content` uses the `en.microsoft` analyzer (it stems "returns" → "return"). The vector has 1,024 dimensions with HNSW and `stored=False`, so vectors are never returned to callers. `status` and `audience` are filterable.
+
+**Smoke test, the freshness trap reproduced:** "how long can a customer send back end-of-line stock?"
+| Index | No filter | `status eq 'current'` |
+|---|---|---|
+| fixed | **returns-policy-v2-0** (superseded) first | returns-policy-v3 only |
+| heading | **returns-policy-v2-1** (superseded) first | returns-policy-v3 only |
+
+Without the filter, the 2024 policy wins: this is the 2025 incident. Freshness is therefore a **search filter applied in code**, not a prompt instruction.
+
+## Retrieval eval: fixed vs heading (2026-12-06)
+`uv run python -m evals.run_retrieval` runs `evals/golden/retrieval.v1.jsonl`: 26 cases, of which 23 are answerable; 3 `no_answer` cases are kept for the answer eval. A hit is a chunk from the right document that contains every evidence string. Search is hybrid, top 5.
+
+| Index | Filter | Recall@1 | Recall@3 | Recall@5 | Superseded ranked above the answer |
+|---|---|---|---|---|---|
+| fixed | `status eq 'current'` | 78% | 91% | 96% | 0 |
+| fixed | none | 74% | 91% | 96% | 3 (ret-001, 009, 011) |
+| **heading** | **`status eq 'current'`** | **87%** | **100%** | **100%** | **0** |
+| heading | none | 78% | 100% | 100% | 4 (ret-001, 009, 011, 012) |
+
+- **Heading-aware wins at every k**, and is chosen (`KA_SEARCH_INDEX=meridian-docs-heading`).
+  - Fixed misses the table questions at rank 1 (ret-001, ret-007): the row and its header are in different chunks.
+  - Fixed never finds ret-002 (repeat complaints) in the top 5: the chunk that's retrieved is a neighbouring slice of the handbook.
+- **The filter matters:** without it, a superseded chunk outranks the right answer in 3–4 of 23 cases (13–17%). With it: 0.
+- **Remaining rank-2 cases** (heading): ret-011, ret-012, ret-019 are paraphrases where a returns-policy chunk wins because it mentions "damaged". This is a candidate for the semantic ranker test (Basic tier, one day, ask first).
+- **Caveats:** 23 cases is small (±~10%), and the questions were written by us, not by Aisha's team. Grow the set before quoting these numbers outside engineering.
+
 ## Plan for the week (light)
 1. Learner: two chunking strategies in `services/knowledge/chunking.py` (tests in `tests/unit/test_chunking.py`).
 2. Claude: Terraform (storage, AI Search Free, embedding deployment, roles), and the ingestion script (Blob → Document Intelligence → chunk → embed → index).

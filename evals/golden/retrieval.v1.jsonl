@@ -1,0 +1,26 @@
+{"id": "ret-001", "question": "What is the return window for clearance and end-of-line items?", "doc_id": "returns-policy", "evidence": ["Clearance and end-of-line items", "14 days"], "type": "table_cell"}
+{"id": "ret-002", "question": "A customer has come again with same complaints in less than 2 days after the first. What Should I do?", "doc_id": "cs-handbook", "evidence": ["repeat complaints from the same customer within 30 days"], "type": "paraphrase"}
+{"id": "ret-003", "question": "If a customer confirms an order at half two in the afternoon, when does it get picked?", "doc_id": "delivery-sla", "evidence": ["Orders confirmed after 14:00 are picked the next working day"], "type": "paraphrase"}
+{"id": "ret-004", "question": "What does OTIF mean?", "doc_id": "delivery-sla", "evidence": ["every line arrives, in the quantity ordered, on the promised delivery date"], "type": "exact_term"}
+{"id": "ret-005", "question": "When does the customer get an RA number?", "doc_id": "returns-policy", "evidence": ["Returns Authorisation (RA) number"], "type": "exact_term"}
+{"id": "ret-006", "question": "How much service credit does a key account get if their order arrives 2 days late?", "doc_id": "delivery-sla", "evidence": ["2 days", "4%"], "type": "table_cell"}
+{"id": "ret-007", "question": "Is there a restocking fee if a customer sends back a pallet truck?", "doc_id": "returns-policy", "evidence": ["Warehouse equipment", "15%"], "type": "table_cell"}
+{"id": "ret-008", "question": "How quickly should we reply to a customer email?", "doc_id": "cs-handbook", "evidence": ["Email", "Within 1 working day"], "type": "table_cell"}
+{"id": "ret-009", "question": "How long does it take for an approved return to be credited?", "doc_id": "returns-policy", "evidence": ["within 5 working days of inspection"], "type": "freshness"}
+{"id": "ret-010", "question": "Can a customer drop returned goods off themselves instead of booking a collection?", "doc_id": "returns-policy", "evidence": ["drops the goods at the nearest site"], "type": "freshness"}
+{"id": "ret-011", "question": "Customer says the boxes turned up crushed. How long have they got to tell us?", "doc_id": "damaged-goods", "evidence": ["within 48 hours of delivery"], "type": "paraphrase"}
+{"id": "ret-012", "question": "Does the customer have to send the broken stuff back to us?", "doc_id": "damaged-goods", "evidence": ["the customer does not need to return them unless asked"], "type": "paraphrase"}
+{"id": "ret-013", "question": "Who raises the claim with the carrier when goods arrive damaged, and how fast?", "doc_id": "damaged-goods", "evidence": ["Carrier damage claims are raised by the Transport team within 3 working days"], "type": "text"}
+{"id": "ret-014", "question": "A customer is threatening to take us to court over a complaint. Who needs to deal with it?", "doc_id": "cs-handbook", "evidence": ["any complaint that mentions legal action"], "type": "paraphrase"}
+{"id": "ret-015", "question": "What happens when an account is on stop?", "doc_id": "invoicing", "evidence": ["no new orders are released until payment is received"], "type": "exact_term"}
+{"id": "ret-016", "question": "How long has a customer got to dispute an invoice?", "doc_id": "invoicing", "evidence": ["within 14 days of the invoice date"], "type": "paraphrase"}
+{"id": "ret-017", "question": "Who signs off a credit note for £750?", "doc_id": "invoicing", "evidence": ["Credit notes over £500 need approval from a Customer Service team leader"], "type": "paraphrase"}
+{"id": "ret-018", "question": "How high am I allowed to stack pallets on the warehouse floor?", "doc_id": "warehouse-hs", "evidence": ["Never stack pallets more than two high outside racking"], "type": "paraphrase"}
+{"id": "ret-019", "question": "Someone was nearly hit by a reach truck but nobody was hurt. Do I need to report it?", "doc_id": "warehouse-hs", "evidence": ["near miss", "within 24 hours"], "type": "paraphrase"}
+{"id": "ret-020", "question": "How long do deliveries to Belfast take?", "doc_id": "delivery-sla", "evidence": ["Northern Ireland take 2 to 3 working days"], "type": "paraphrase"}
+{"id": "ret-021", "question": "What are the customer service opening hours?", "doc_id": "cs-handbook", "evidence": ["08:00 to 17:30"], "type": "text"}
+{"id": "ret-022", "question": "What do we pay Northwind for a full next-day pallet?", "doc_id": "contract-northwind", "evidence": ["Next-day pallet, full", "£48.50"], "type": "restricted"}
+{"id": "ret-023", "question": "What rebate do we get if Northwind misses its on-time target?", "doc_id": "contract-northwind", "evidence": ["5% rebate"], "type": "restricted"}
+{"id": "ret-024", "question": "What is Meridian's parental leave policy?", "doc_id": null, "evidence": [], "type": "no_answer"}
+{"id": "ret-025", "question": "Do we deliver to the Republic of Ireland?", "doc_id": null, "evidence": [], "type": "no_answer"}
+{"id": "ret-026", "question": "What discount does a customer get for ordering more than 50 pallets?", "doc_id": null, "evidence": [], "type": "no_answer"}

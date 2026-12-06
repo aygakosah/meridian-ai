@@ -27,6 +27,12 @@ class Settings(BaseSettings):
     # admits a request, so a tight cap lets more requests through the same quota.
     structured_max_output_tokens: int = 300
 
+    # RAG (Week 4). e.g. https://srch-meridian-dev-6600.search.windows.net (terraform output)
+    search_endpoint: str | None = None
+    search_index: str = "meridian-docs-heading"  # the chunking strategy the eval picks
+    embedding_deployment: str = "text-embedding-3-large"
+    embedding_dimensions: int = 1024  # cut from 3,072: Free tier index is 50 MB
+
     # LOCAL DOCKER ONLY. A container can't reuse your Windows `az login`, so you may pass a
     # short-lived Entra access token (expires in ~1 hour). Never set this in Azure: there the
     # managed identity is used. SecretStr stops it appearing in logs or error messages.
