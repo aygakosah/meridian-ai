@@ -45,3 +45,8 @@
 | Over-refusal | A model declining requests it should answer, often after a prompt is made stricter (gpt-4o refused a pricing calculation as "off-topic"). Measure it as carefully as harmful answers. |
 | Teaching to the test | Putting test-set wording into a prompt, so the eval improves without the model getting better. Keep prompts and golden cases independent. |
 | Run-to-run variance | The same eval gives different results on different runs, even at temperature 0. Repeat runs before trusting a small difference. |
+| Chunk | A piece of a document small enough to embed and to fit, with others, in a prompt. Retrieval returns chunks, not whole documents, so where you cut decides what the model sees. |
+| Chunk overlap | Repeating the last N characters of one chunk at the start of the next, so a sentence cut at a boundary survives whole in at least one chunk. It costs extra index space. |
+| Heading path | The headings above a chunk ("Customer Returns Policy > Return windows"). It's stored with the chunk for citations and often prepended before embedding, so the vector knows the topic. |
+| Layout model (Document Intelligence) | `prebuilt-layout`: turns PDF, DOCX or scans into text with structure (headings, tables, paragraphs), optionally as markdown. Billed per page; for DOCX, a page is 3,000 characters. |
+| Test fixture file | Saved real output (here, Document Intelligence markdown) used as test input, so tests check what the service returns without calling it on every run. |
