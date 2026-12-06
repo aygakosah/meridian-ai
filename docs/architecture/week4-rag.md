@@ -59,6 +59,22 @@ Eight fictional Meridian documents, written as Markdown with metadata front matt
 | List markers (`1.`, `-`) are lost; each item becomes a plain paragraph | The steps stay in order, but "step 3" is no longer findable by its number. This fidelity loss is accepted for now. |
 | No metadata (status, audience, version) in the output | Metadata comes from `data/corpus/manifest.json` and is joined on by file name at ingestion. |
 
+## Ingestion (2026-12-06)
+`uv run python -m data.ingest`: upload DOCX to Blob → read back → layout (cached in `data/corpus/layout/`) → chunk → embed → index. It rebuilds both indexes from scratch each run.
+
+- **`meridian-docs-fixed`:** 17 chunks (800 characters, 100 overlap). **`meridian-docs-heading`:** 34 chunks.
+- Embeddings: 4,792 tokens for both strategies, about $0.0006.
+- **Contextual chunk header:** each chunk is embedded as "Title > heading path" plus the text. The header is used for the vector only; the stored `content` is the clean text.
+- Index: `content` uses the `en.microsoft` analyzer (it stems "returns" → "return"). The vector has 1,024 dimensions with HNSW and `stored=False`, so vectors are never returned to callers. `status` and `audience` are filterable.
+
+**Smoke test, the freshness trap reproduced:** "how long can a customer send back end-of-line stock?"
+| Index | No filter | `status eq 'current'` |
+|---|---|---|
+| fixed | **returns-policy-v2-0** (superseded) first | returns-policy-v3 only |
+| heading | **returns-policy-v2-1** (superseded) first | returns-policy-v3 only |
+
+Without the filter, the 2024 policy wins: this is the 2025 incident. Freshness is therefore a **search filter applied in code**, not a prompt instruction.
+
 ## Plan for the week (light)
 1. Learner: two chunking strategies in `services/knowledge/chunking.py` (tests in `tests/unit/test_chunking.py`).
 2. Claude: Terraform (storage, AI Search Free, embedding deployment, roles), and the ingestion script (Blob → Document Intelligence → chunk → embed → index).
