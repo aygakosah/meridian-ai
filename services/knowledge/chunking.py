@@ -15,7 +15,11 @@ Sizes are in characters, not tokens: simpler, no tokenizer needed. Roughly 4 cha
 token in English, so 800 characters ≈ 200 tokens.
 """
 
+import re
 from dataclasses import dataclass
+
+_HEADING = re.compile(r"^(#{1,6}) (.+)$")  # one space after the hashes: "#hashtag" is text
+_SEPARATOR = "\n\n"  # between blocks in a chunk: counts towards max_chars
 
 
 @dataclass(frozen=True)
@@ -37,7 +41,16 @@ def chunk_fixed(markdown: str, size: int = 800, overlap: int = 100) -> list[Chun
         characters gives back the input exactly
       - heading_path is () and index counts from 0
     """
-    raise NotImplementedError("Learner: write this (Week 4 task 1a)")
+    if size <= 0 or overlap < 0 or overlap >= size:
+        raise ValueError(f"invalid size {size} or overlap {overlap}")
+    chunks: list[Chunk] = []
+    for start in range(0, len(markdown), size - overlap):
+        chunks.append(
+            Chunk(text=markdown[start : start + size], heading_path=(), index=len(chunks))
+        )
+        if start + size >= len(markdown):
+            break  # this chunk reached the end: anything after would sit inside its overlap
+    return chunks
 
 
 def chunk_by_heading(markdown: str, max_chars: int = 1500) -> list[Chunk]:
@@ -57,4 +70,66 @@ def chunk_by_heading(markdown: str, max_chars: int = 1500) -> list[Chunk]:
       - text before the first heading gets heading_path ()
       - index counts from 0 across the whole document
     """
-    raise NotImplementedError("Learner: write this (Week 4 task 1b)")
+    chunks: list[Chunk] = []
+    stack: list[tuple[int, str]] = []  # (level, title) of the headings above the current line
+    section: list[str] = []  # body lines of the current section
+
+    def flush() -> None:
+        """Close the current section: its lines become one or more chunks."""
+        for text in _pack(_blocks(section), max_chars):
+            chunks.append(Chunk(text=text, heading_path=_path(stack), index=len(chunks)))
+        section.clear()
+
+    for line in markdown.splitlines():
+        if m := _HEADING.match(line):
+            flush()  # a new heading ends the previous section
+            level, title = len(m.group(1)), m.group(2).strip()
+            stack = [(lv, t) for lv, t in stack if lv < level] + [(level, title)]
+        else:
+            section.append(line)
+    flush()
+    return chunks
+
+
+def _path(stack: list[tuple[int, str]]) -> tuple[str, ...]:
+    """Titles from the stack, dropping one that repeats its parent ("# Title" + "## Title")."""
+    path: list[str] = []
+    for _, title in stack:
+        if not path or path[-1] != title:
+            path.append(title)
+    return tuple(path)
+
+
+def _blocks(lines: list[str]) -> list[str]:
+    """Paragraphs separated by blank lines; a <table>...</table> is always one block."""
+    blocks: list[str] = []
+    current: list[str] = []
+    in_table = False
+    for line in lines:
+        if "<table" in line:
+            in_table = True
+        if "</table>" in line:
+            in_table = False
+        if line.strip() or in_table:
+            current.append(line)
+        elif current:  # blank line outside a table ends the block
+            blocks.append("\n".join(current).strip())
+            current = []
+    if current:
+        blocks.append("\n".join(current).strip())
+    return [b for b in blocks if b]
+
+
+def _pack(blocks: list[str], max_chars: int) -> list[str]:
+    """Join blocks into chunks of at most max_chars; a block over max_chars stays whole."""
+    chunks: list[str] = []
+    current = ""
+    for block in blocks:
+        if current and len(current) + len(_SEPARATOR) + len(block) > max_chars:
+            chunks.append(current)
+            current = block
+        else:
+            current = f"{current}{_SEPARATOR}{block}" if current else block
+    if current:
+        chunks.append(current)
+    return chunks
