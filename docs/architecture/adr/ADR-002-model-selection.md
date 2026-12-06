@@ -1,6 +1,6 @@
 # ADR-002: Model selection for the staff assistant (`/ask`) and data residency
 
-- Status: Proposed. Decision 1 **revised 2026-12-05** (see below), awaiting Priya Shah (CTO). **Decision 2 is blocked until customer contracts are reviewed** (Priya, legal, Helen Marsh, CISO)
+- Status: **Decision 1b accepted** by Priya Shah, 2026-12-06 (condition: grow the test set with Aisha Khan's team before the 18 March board). **Decision 2 under review:** legal + Helen Marsh in January 2027, decision by end of January; data map and costed Plan B due mid-January
 - Date: 2026-12-05
 - Deciders: Gideon Akosah (proposer), Priya Shah (approver), Helen Marsh (security sign-off)
 - Related: `docs/architecture/week3-router.md`, `evals/run_ask.py`, `docs/field/discovery-01.md` (question 11), ADR-001
