@@ -49,6 +49,16 @@ Eight fictional Meridian documents, written as Markdown with metadata front matt
 - **A restricted document** (Northwind Logistics contract, `audience: procurement, finance`): tests permissions in Week 5.
 - **Roles, never people's contact details**, so the guard's "invented contact" rule still holds.
 
+## What Document Intelligence actually returned (2026-12-06)
+`data/generate/capture_layout.py` ran `prebuilt-layout` (markdown output, keyless) on the 8 DOCX files: 8 billed pages, about 8p. Output is saved in `tests/fixtures/layout/`.
+
+| Finding | Consequence for chunking and ingestion |
+|---|---|
+| Tables come back as HTML `<table>…</table>` over many lines | Fixed-size chunks cut tables mid-row, so "Clearance… 14 days" can lose its label. Heading-aware chunks must keep a table whole. |
+| Headings are one level deeper than the source, and the title appears twice (`# Title` from the DOCX properties, then `## Title`) | Don't hard-code "split on `##`". Build the heading path from levels and drop a heading that repeats its parent. |
+| List markers (`1.`, `-`) are lost; each item becomes a plain paragraph | The steps stay in order, but "step 3" is no longer findable by its number. This fidelity loss is accepted for now. |
+| No metadata (status, audience, version) in the output | Metadata comes from `data/corpus/manifest.json` and is joined on by file name at ingestion. |
+
 ## Plan for the week (light)
 1. Learner: two chunking strategies in `services/knowledge/chunking.py` (tests in `tests/unit/test_chunking.py`).
 2. Claude: Terraform (storage, AI Search Free, embedding deployment, roles), and the ingestion script (Blob → Document Intelligence → chunk → embed → index).
