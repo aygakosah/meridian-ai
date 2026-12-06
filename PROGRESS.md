@@ -1,7 +1,7 @@
 # Progress
-Current week: 2 done (5 Dec, tagged v0.2.0, ~9 days ahead); Week 3 next | Phase: 1 – Foundations | Mode: teach (fast on fundamentals)
+Current week: 3 done (6 Dec, tagged v0.3.0, ~2 weeks ahead); Week 4 (RAG I) next | Phase: 1 – Foundations | Mode: teach (fast on fundamentals)
 
-## Week 3 (21–27 Dec, started early 5 Dec): model router + eval harness v0
+## Week 3 (21–27 Dec, started early 5 Dec): model router + eval harness v0. DONE (v0.3.0, 6 Dec)
 Cert link: AI-103 "Foundry models, deployments, prompt engineering".
 - [x] Router v1 (`services/knowledge/router.py`, learner rules revised: no punctuation rule, word-boundary keywords, calculation needs figures, 3+ questions, >300 chars). `/ask` routes gpt-4.1-mini ↔ gpt-4o (UK regional Standard, Terraform, pinned), returns + logs route/reason (PR #21)
 - [x] Cost fix: UK **regional** prices (gpt-4.1-mini $0.484/$1.936, gpt-4o $3.025/$12.10 per 1M); old global defaults under-reported by 21%
@@ -98,7 +98,7 @@ Accounts still needed: Azure budget alert (Week 0); Dynamics 365 trial (start ~W
 | # | Pattern | Meridian use | Wk (adj.) | Code | Eval | ADR |
 |---|---|---|---|---|---|---|
 | 1 | Prompt and response (structured output) | Ticket triage | 2 | ☑ | ☑ | ☐ |
-| 2 | Prompt chaining and routing | Model router | 3 | ☐ | ☐ | ☐ |
+| 2 | Prompt chaining and routing | Model router | 3 | ☑ | ☑ | ☑ |
 | 3 | RAG knowledge agent | Policy assistant | 4 | ☐ | ☐ | ☐ |
 | 4 | Agentic RAG | Multi-hop questions | 5 | ☐ | ☐ | ☐ |
 | 5 | Tool-calling (ReAct) agent | Ops analyst | 6 | ☐ | ☐ | ☐ |
