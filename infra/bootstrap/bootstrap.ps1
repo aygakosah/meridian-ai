@@ -38,7 +38,7 @@ Write-Host "Using $(Invoke-AzCli account show --query name -o tsv) ($Subscriptio
 Write-Host "== 0b. Resource providers (a new subscription has most services switched off; free)"
 $Providers = @("Microsoft.Storage", "Microsoft.App", "Microsoft.ContainerRegistry",
     "Microsoft.OperationalInsights", "Microsoft.Insights", "Microsoft.ManagedIdentity",
-    "Microsoft.CognitiveServices")
+    "Microsoft.CognitiveServices", "Microsoft.Search")
 foreach ($p in $Providers) { Invoke-AzCli provider register --namespace $p -o none }
 foreach ($p in $Providers) {
     foreach ($attempt in 1..30) {
