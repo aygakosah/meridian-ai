@@ -33,3 +33,6 @@ Thumbs.db
 
 # Eval run output (summarise baselines in PROGRESS.md instead)
 evals/reports/*.json
+
+# Built synthetic documents (rebuild: uv run python -m data.generate.build_corpus)
+data/corpus/

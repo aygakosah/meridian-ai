@@ -1,0 +1,57 @@
+# Week 4: RAG I, ingestion and retrieval (pattern 3)
+
+## Why
+The staff assistant can't answer the questions staff actually have ("what's our returns window for clearance items?") because it has no access to Meridian's documents. Today it correctly says "I can't confirm". That's safe but not useful. **Retrieval-Augmented Generation (RAG)** fetches the relevant passages from Meridian's own documents and has the model answer *only from them, with citations*. This is the exact failure behind Priya's 2025 chatbot: it answered from a year-old FAQ, with no sources. RAG done properly means current documents, a citation for every claim, and "I couldn't find that" when retrieval comes back empty. AI Engineers build the pipeline, FDEs own data readiness with the business (Aisha's team owns the content), Solutions Architects choose the services, and PMs define what "good enough" means.
+
+## Concept
+
+```mermaid
+flowchart LR
+  subgraph Ingestion [Ingestion: run when documents change]
+    D[DOCX/PDF in Blob] --> DI[Document Intelligence<br/>layout → markdown]
+    DI --> C[Chunking<br/>fixed vs by heading]
+    C --> E[Embeddings<br/>text-embedding-3-large]
+    E --> IX[(AI Search index<br/>text + vector + metadata)]
+  end
+  subgraph Query [Query: every question]
+    Q[POST /knowledge/ask] --> H[Hybrid search<br/>keywords + vectors]
+    IX --> H
+    H --> P[Prompt: question + top chunks<br/>'answer only from sources, cite them']
+    P --> M[gpt-4.1-mini]
+    M --> G[guard] --> A[Answer + citations]
+  end
+```
+
+### Design choices and trade-offs
+| Decision | Options | Choice for now | Why |
+|---|---|---|---|
+| Chunking | Fixed size with overlap · By heading (structure-aware) · Semantic | **Compare the first two** on our own eval | Fixed is simple but splits a policy mid-table. Heading-aware keeps a section together but sizes vary. Measure, don't guess. |
+| Search | Keyword (BM25) · Vector · **Hybrid** · + semantic ranker | **Hybrid** | Keywords catch exact terms ("SO-104233", "clearance"); vectors catch paraphrases ("how long to send stuff back"). The semantic ranker isn't on the Free tier, so we test it later on Basic for a day. |
+| Embedding model | 3-small (Global only) · **3-large (UK Standard)** · ada-002 (old) | **3-large at 1,024 dimensions** | Only UK-processed modern option. Cutting 3,072 → 1,024 dimensions keeps the index small (Free = 50 MB) at a small quality cost. |
+| Ingestion trigger | Blob-triggered Function · **Manual script** | **Manual script** (stretch: Function) | A handful of documents; a script is debuggable. Automate once it works. |
+| Freshness | Index everything · **Index status as metadata** | Filter out `status = superseded` | Two returns policies exist (2024: clearance 30 days; 2025: 14 days). Retrieving the old one is exactly the 2025 incident. |
+| Permissions | — | Store `audience` now, enforce in **Week 5** | The supplier contract is for Procurement and Finance only. |
+
+## Cost (all UK South)
+| Resource | Tier | Cost |
+|---|---|---|
+| Storage account (documents) | Standard LRS | Pennies/month |
+| Document Intelligence | via the existing Foundry resource (S0) | About 1p per page (~25 pages ≈ 25p) |
+| `text-embedding-3-large` deployment | Standard, pay per token | <1p for the whole corpus |
+| **Azure AI Search** | **Free**: 50 MB, 3 indexes, no semantic ranker, 1 per subscription | **£0** |
+
+Basic AI Search is ~£60/month, more than our whole budget. Use it only for a one-day semantic-ranker test (about £2), and ask first.
+
+## Synthetic corpus (`data/generate/corpus/`)
+Eight fictional Meridian documents, written as Markdown with metadata front matter, built into DOCX by `data/generate/build_corpus.py`. They deliberately include:
+- **A superseded policy** (returns v2, 2024) next to the current one (v3, 2025): tests freshness.
+- **Tables** (returns windows by category, service credits): tests chunking that splits tables.
+- **A restricted document** (Northwind Logistics contract, `audience: procurement, finance`): tests permissions in Week 5.
+- **Roles, never people's contact details**, so the guard's "invented contact" rule still holds.
+
+## Plan for the week (light)
+1. Learner: two chunking strategies in `services/knowledge/chunking.py` (tests in `tests/unit/test_chunking.py`).
+2. Claude: Terraform (storage, AI Search Free, embedding deployment, roles), and the ingestion script (Blob → Document Intelligence → chunk → embed → index).
+3. Learner: retrieval eval questions (question → which document and section should come back) and the grounded-answer prompt with citations.
+4. Claude: `POST /knowledge/ask` with citations, and a retrieval eval comparing the two chunking strategies (recall@k).
+5. Learner: PRD v1 for the knowledge assistant (PM artifact): users, success metrics, guardrail metrics.

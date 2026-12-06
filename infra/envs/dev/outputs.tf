@@ -9,3 +9,11 @@ output "foundry_endpoint" {
 output "knowledge_url" {
   value = var.create_app ? "https://${azurerm_container_app.knowledge[0].ingress[0].fqdn}" : "(not created yet: set create_app = true)"
 }
+
+output "search_endpoint" {
+  value = "https://${azurerm_search_service.search.name}.search.windows.net"
+}
+
+output "docs_container_url" {
+  value = "${azurerm_storage_account.docs.primary_blob_endpoint}${azurerm_storage_container.documents.name}"
+}
