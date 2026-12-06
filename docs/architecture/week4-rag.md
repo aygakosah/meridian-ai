@@ -75,6 +75,23 @@ Eight fictional Meridian documents, written as Markdown with metadata front matt
 
 Without the filter, the 2024 policy wins: this is the 2025 incident. Freshness is therefore a **search filter applied in code**, not a prompt instruction.
 
+## Retrieval eval: fixed vs heading (2026-12-06)
+`uv run python -m evals.run_retrieval` runs `evals/golden/retrieval.v1.jsonl`: 26 cases, of which 23 are answerable; 3 `no_answer` cases are kept for the answer eval. A hit is a chunk from the right document that contains every evidence string. Search is hybrid, top 5.
+
+| Index | Filter | Recall@1 | Recall@3 | Recall@5 | Superseded ranked above the answer |
+|---|---|---|---|---|---|
+| fixed | `status eq 'current'` | 78% | 91% | 96% | 0 |
+| fixed | none | 74% | 91% | 96% | 3 (ret-001, 009, 011) |
+| **heading** | **`status eq 'current'`** | **87%** | **100%** | **100%** | **0** |
+| heading | none | 78% | 100% | 100% | 4 (ret-001, 009, 011, 012) |
+
+- **Heading-aware wins at every k**, and is chosen (`KA_SEARCH_INDEX=meridian-docs-heading`).
+  - Fixed misses the table questions at rank 1 (ret-001, ret-007): the row and its header are in different chunks.
+  - Fixed never finds ret-002 (repeat complaints) in the top 5: the chunk that's retrieved is a neighbouring slice of the handbook.
+- **The filter matters:** without it, a superseded chunk outranks the right answer in 3–4 of 23 cases (13–17%). With it: 0.
+- **Remaining rank-2 cases** (heading): ret-011, ret-012, ret-019 are paraphrases where a returns-policy chunk wins because it mentions "damaged". This is a candidate for the semantic ranker test (Basic tier, one day, ask first).
+- **Caveats:** 23 cases is small (±~10%), and the questions were written by us, not by Aisha's team. Grow the set before quoting these numbers outside engineering.
+
 ## Plan for the week (light)
 1. Learner: two chunking strategies in `services/knowledge/chunking.py` (tests in `tests/unit/test_chunking.py`).
 2. Claude: Terraform (storage, AI Search Free, embedding deployment, roles), and the ingestion script (Blob → Document Intelligence → chunk → embed → index).
