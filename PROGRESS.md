@@ -1,7 +1,7 @@
 # Progress
-Current week: 2 done (5 Dec, tagged v0.2.0, ~9 days ahead); Week 3 next | Phase: 1 – Foundations | Mode: teach (fast on fundamentals)
+Current week: 3 done (6 Dec, tagged v0.3.0, ~2 weeks ahead); Week 4 (RAG I) next | Phase: 1 – Foundations | Mode: teach (fast on fundamentals)
 
-## Week 3 (21–27 Dec, started early 5 Dec): model router + eval harness v0
+## Week 3 (21–27 Dec, started early 5 Dec): model router + eval harness v0. DONE (v0.3.0, 6 Dec)
 Cert link: AI-103 "Foundry models, deployments, prompt engineering".
 - [x] Router v1 (`services/knowledge/router.py`, learner rules revised: no punctuation rule, word-boundary keywords, calculation needs figures, 3+ questions, >300 chars). `/ask` routes gpt-4.1-mini ↔ gpt-4o (UK regional Standard, Terraform, pinned), returns + logs route/reason (PR #21)
 - [x] Cost fix: UK **regional** prices (gpt-4.1-mini $0.484/$1.936, gpt-4o $3.025/$12.10 per 1M); old global defaults under-reported by 21%
@@ -27,7 +27,8 @@ Cert link: AI-103 "Plan and manage an Azure AI solution" (identity, RBAC, deploy
 - [x] Terraform `infra/envs/dev` (azurerm 5.16): imported Foundry account/project/deployment + RG (0 changes), Log Analytics (0.5 GB/day cap), ACR Basic, Container Apps env, app UAMI; least-privilege roles (app: OpenAI User + AcrPull; GitHub: AcrPush + Container Apps Contributor on app + env). `terraform` CI job (fmt + validate) now a required check. Snags: `logs_destination` required in 5.x (apply-time only); Azure auto-adds Consumption workload profile (drift → declared); BOM from PS 5.1 `Set-Content` broke `terraform fmt`; stale state lock from a killed plan (force-unlock after identifying owner)
 - [x] **`/ask` live from cloud URL** via managed identity (854 ms, $0.00033) (2026-12-04)
 - [x] `.github/workflows/deploy-dev.yml`: merge to main → OIDC login → build/push `knowledge:<sha>` → new revision → smoke test (/health + one /ask). First green run 47364895627 → revision `ca-knowledge-dev--0000001` (2026-12-04)
-- [ ] Ticket triage with structured output (pattern 1): learner writes prompt + Pydantic schema first
+- [x] Ticket triage with structured output (pattern 1): `POST /triage`, prompt v3, `verify_order_id` in code, 22-case golden set + `evals/run_triage.py`. v3 (2 runs): category 100%, urgency 90.9%, order_id 100%, needs_human 95.5% (PR #17)
+- [ ] Owed: 2–3 sentence threshold recommendation for Priya (by 18 Dec); tri-020 churn-threat rule to confirm with Tom; grow golden set to ~100 before more prompt tuning
 - **Done when:** `/ask` live from cloud URL deployed by pipeline ✅; ADR-001 ✅; triage endpoint returns schema-valid JSON with tests + golden cases.
 
 ## Week 1 (7–13 Dec, walking skeleton, local) DONE
@@ -96,8 +97,8 @@ Accounts still needed: Azure budget alert (Week 0); Dynamics 365 trial (start ~W
 ## Patterns checklist
 | # | Pattern | Meridian use | Wk (adj.) | Code | Eval | ADR |
 |---|---|---|---|---|---|---|
-| 1 | Prompt and response (structured output) | Ticket triage | 2 | ☐ | ☐ | ☐ |
-| 2 | Prompt chaining and routing | Model router | 3 | ☐ | ☐ | ☐ |
+| 1 | Prompt and response (structured output) | Ticket triage | 2 | ☑ | ☑ | ☐ |
+| 2 | Prompt chaining and routing | Model router | 3 | ☑ | ☑ | ☑ |
 | 3 | RAG knowledge agent | Policy assistant | 4 | ☐ | ☐ | ☐ |
 | 4 | Agentic RAG | Multi-hop questions | 5 | ☐ | ☐ | ☐ |
 | 5 | Tool-calling (ReAct) agent | Ops analyst | 6 | ☐ | ☐ | ☐ |
@@ -118,6 +119,7 @@ Accounts still needed: Azure budget alert (Week 0); Dynamics 365 trial (start ~W
 | 2026-12-03 | Use-case prioritisation (PM interview, AB-100 readiness) | 2.5/3 | Interview answers stop at the fact; add the stakeholder framing (principle → evidence → reframe for them). Strong: AI readiness (data + org) |
 | 2026-12-03 | Knowledge service check (error codes, LLM testing, keyless auth) | 1.5/3 | Q1 missed: temporary vs permanent failure (503 retry later vs 500 fix config). Q2 half: fake client is layer 1 only; add golden-set evals against the real model + thresholds. Strong: AI-103 keyless (MI + role) |
 | 2026-12-04 | Week 2 platform check (env join role, OIDC interview, user-assigned MI) | n/a (model answers given, not attempted) | Revisit in next /quiz: linked-resource join check; OIDC answer framed for Helen (what leaks, blast radius, audit); user-assigned MI needs AZURE_CLIENT_ID |
+| 2026-12-05 | Ticket triage check (code vs prompt enforcement, ship-at-95% interview, strict structured output) | 2/3 | Q1 half: the reason to use code is that order_id is *checkable against the input* (substring); needs_human is a judgement with no ground truth in the text (and code could only safely *raise* it). Q2 half: good on coverage + user sign-off; add the cost of each error type, sample size (22 cases = ±~10%), human baseline, and mitigations (needs_human fallback, shadow mode, monitoring). Strong: AI-103 strict json_schema. Process: relabelled golden cases to match model output (labelling to the model) |
 
 ## Weak spots to revisit
 - (Baseline from Session 0) Python typing/async/testing, HTTP APIs, Docker, CI/CD, IaC, LLM APIs.

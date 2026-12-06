@@ -2,6 +2,21 @@
 
 All notable changes, one entry per weekly tag. Format: [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.3.0] - 2026-12-06 (Week 3)
+### Added
+- Rules-based model router (`services/knowledge/router.py`, pattern 2) and a `gpt-4o` 2024-11-20 deployment (UK regional, pinned, pay per token). The router is **off by default** (`KA_ROUTER_ENABLED`) after the evals below.
+- `/ask` eval harness: 30-case golden set (learner), `answer-judge` v1 LLM-judge prompt (reasoning before score), `evals/run_ask.py` with string checks, `--runs N` (min/mean/max, flaky cases) and `--models`.
+- Output guard (`services/knowledge/guard.py`, `ask.py`): blocks NI numbers, invented contacts, health details repeated from the question and hedged "typical" durations. One corrective retry, then a safe fallback. `/ask` returns `guard`.
+- ADR-002 model selection and data residency (decision 1 revised to 1b; decision 2 blocked on contract review).
+### Changed
+- `/ask` serves `knowledge-assistant` **v3** on gpt-4.1-mini only: **99% over 3 runs at $0.48 per 1k questions** (routed: 92% at $1.21; gpt-4o: 96% at $2.66).
+- Cost logging uses UK South **regional** prices (the old defaults were global, 21% low).
+- `/ask` returns 400 (not 500) when Azure's content filter blocks a request.
+### Known limitations
+- The judge is gpt-4o (self-preference bias); 30 cases; injection cases can't be judged (the filter blocks the judge).
+- Eval-run latency p50 ~4.5–5 s vs ~1 s for spaced calls: unexplained, to investigate with tracing (Week 9).
+- Both UK-processed models retire on 14 Apr 2027 (ADR-002 decision 2).
+
 ## [0.2.0] - 2026-12-05 (Week 2)
 ### Added
 - ADR-001: Container Apps (Consumption, scale to zero) + ACR Basic for hosting.
