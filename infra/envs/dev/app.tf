@@ -45,6 +45,11 @@ resource "azurerm_container_app" "knowledge" {
         value = "https://${azurerm_cognitive_account.foundry.custom_subdomain_name}.cognitiveservices.azure.com"
       }
       env {
+        # /knowledge/ask (Week 4). The identity reads it via Search Index Data Reader (rag.tf).
+        name  = "KA_SEARCH_ENDPOINT"
+        value = "https://${azurerm_search_service.search.name}.search.windows.net"
+      }
+      env {
         # Tells DefaultAzureCredential which managed identity to use.
         name  = "AZURE_CLIENT_ID"
         value = azurerm_user_assigned_identity.knowledge.client_id

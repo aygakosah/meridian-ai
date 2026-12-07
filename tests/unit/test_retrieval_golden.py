@@ -72,3 +72,10 @@ def test_freshness_evidence_is_not_in_the_superseded_version(case: dict[str, Any
     assert old, f"{case['doc_id']} has no superseded version to trap on"
     for evidence in case["evidence"]:
         assert all(evidence not in _body(stem) for stem in old), evidence
+
+
+def test_answerable_cases_have_answer_facts() -> None:
+    for c in CASES:
+        facts = c["answer_facts"]
+        assert bool(facts) == bool(c["doc_id"]), c["id"]
+        assert all(isinstance(f, list) and f and all(isinstance(a, str) for a in f) for f in facts)

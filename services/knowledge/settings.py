@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     search_index: str = "meridian-docs-heading"  # the chunking strategy the eval picks
     embedding_deployment: str = "text-embedding-3-large"
     embedding_dimensions: int = 1024  # cut from 3,072: Free tier index is 50 MB
+    top_k: int = 5  # heading index: recall@5 = 100% on the retrieval eval (2026-12-06)
+    grounded_prompt_id: str = "knowledge-grounded.system"
+    grounded_prompt_version: int = 2
 
     # LOCAL DOCKER ONLY. A container can't reuse your Windows `az login`, so you may pass a
     # short-lived Entra access token (expires in ~1 hour). Never set this in Azure: there the

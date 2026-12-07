@@ -14,6 +14,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from services.knowledge.ask import answer_question
+from services.knowledge.grounded import build_user_message, cited_sources, grounded_checks
 from services.knowledge.llm import (
     ChatClient,
     ContentFilteredError,
@@ -22,6 +23,7 @@ from services.knowledge.llm import (
     ModelUnavailableError,
 )
 from services.knowledge.prompts import Prompt, load_prompt
+from services.knowledge.retrieval import Retriever, SearchRetriever, SearchUnavailableError
 from services.knowledge.router import RouteDecision, route_question
 from services.knowledge.settings import Settings
 from services.knowledge.triage import route, triage_email
@@ -46,6 +48,27 @@ class AskOut(BaseModel):
     output_tokens: int
     cost_usd: float
     latency_ms: int
+
+
+class Citation(BaseModel):
+    id: str  # "S1": as cited in the answer
+    title: str
+    section: str
+    effective_date: str
+    source_file: str  # the document staff can open to check
+
+
+class KnowledgeAskOut(BaseModel):
+    answer: str
+    citations: list[Citation]  # only the sources the answer cited
+    guard: str
+    prompt_id: str
+    prompt_version: int
+    model: str
+    input_tokens: int
+    output_tokens: int
+    cost_usd: float
+    latency_ms: int  # model time; retrieval adds ~0.3-0.5 s (traced in Week 9)
 
 
 class TriageIn(BaseModel):
@@ -78,8 +101,12 @@ def cost_usd(
     return round(input_tokens * per_m_in / 1_000_000 + output_tokens * per_m_out / 1_000_000, 6)
 
 
-def create_app(client: ChatClient | None = None, settings: Settings | None = None) -> FastAPI:
-    """Build the app. Tests pass a fake client and settings; production passes nothing."""
+def create_app(
+    client: ChatClient | None = None,
+    settings: Settings | None = None,
+    retriever: Retriever | None = None,
+) -> FastAPI:
+    """Build the app. Tests pass fakes and settings; production passes nothing."""
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -92,6 +119,16 @@ def create_app(client: ChatClient | None = None, settings: Settings | None = Non
         app.state.settings = cfg
         app.state.prompt = load_prompt(cfg.prompt_id, cfg.prompt_version)
         app.state.triage_prompt = load_prompt(cfg.triage_prompt_id, cfg.triage_prompt_version)
+        app.state.grounded_prompt = load_prompt(cfg.grounded_prompt_id, cfg.grounded_prompt_version)
+        # Search is optional: without KA_SEARCH_ENDPOINT, /knowledge/ask returns 503.
+        real_search = None
+        if retriever is not None:
+            app.state.retriever = retriever
+        elif client is None and cfg.search_endpoint:
+            real_search = SearchRetriever(cfg)
+            app.state.retriever = real_search
+        else:
+            app.state.retriever = None
         if client is not None:
             app.state.client = client
             yield
@@ -102,6 +139,8 @@ def create_app(client: ChatClient | None = None, settings: Settings | None = Non
             yield
         finally:
             await real.close()
+            if real_search is not None:
+                await real_search.close()
 
     app = FastAPI(title="Meridian knowledge assistant", lifespan=lifespan)
 
@@ -172,6 +211,76 @@ def create_app(client: ChatClient | None = None, settings: Settings | None = Non
             answer=result.text,
             route=decision.route,
             route_reason=decision.reason,
+            guard=result.guard,
+            prompt_id=prompt.id,
+            prompt_version=prompt.version,
+            model=result.model,
+            input_tokens=result.input_tokens,
+            output_tokens=result.output_tokens,
+            cost_usd=cost,
+            latency_ms=result.latency_ms,
+        )
+
+    @app.post("/knowledge/ask")
+    async def knowledge_ask(
+        body: AskIn,
+        request: Request,
+        llm: Annotated[ChatClient, Depends(get_client)],
+        cfg: Annotated[Settings, Depends(get_settings)],
+    ) -> KnowledgeAskOut:
+        retriever: Retriever | None = request.app.state.retriever
+        prompt: Prompt = request.app.state.grounded_prompt
+        if retriever is None:
+            raise HTTPException(status_code=503, detail="Document search is not configured")
+        try:
+            sources = await retriever.retrieve(body.question)
+            result = await answer_question(
+                llm,
+                prompt,
+                body.question,
+                cfg.deployment,
+                user=build_user_message(sources, body.question),
+                checks=grounded_checks(body.question, sources),
+            )
+        except (ModelUnavailableError, SearchUnavailableError) as err:
+            # Never fall back to answering without sources: that is the 2025 chatbot.
+            logger.warning("knowledge ask unavailable: %s", err)
+            raise HTTPException(status_code=503, detail="Search busy, try again shortly") from err
+        except ContentFilteredError as err:
+            logger.warning("knowledge ask blocked by content filter")
+            raise HTTPException(
+                status_code=400, detail="This request was blocked by the content safety filter"
+            ) from err
+
+        cited = cited_sources(result.text, sources) if result.guard != "blocked" else []
+        cost = cost_usd(result.input_tokens, result.output_tokens, cfg)
+        # Chunk ids are safe to log and let us audit which documents shaped an answer.
+        logger.info(
+            "llm_call endpoint=knowledge_ask guard=%s prompt=%s v%d model=%s in=%d out=%d "
+            "cost_usd=%.6f latency_ms=%d retrieved=%s cited=%s",
+            result.guard,
+            prompt.id,
+            prompt.version,
+            result.model,
+            result.input_tokens,
+            result.output_tokens,
+            cost,
+            result.latency_ms,
+            ",".join(s.chunk_id for s in sources),
+            ",".join(s.sid for s in cited),
+        )
+        return KnowledgeAskOut(
+            answer=result.text,
+            citations=[
+                Citation(
+                    id=s.sid,
+                    title=s.title,
+                    section=s.section,
+                    effective_date=s.effective_date,
+                    source_file=s.source_file,
+                )
+                for s in cited
+            ],
             guard=result.guard,
             prompt_id=prompt.id,
             prompt_version=prompt.version,

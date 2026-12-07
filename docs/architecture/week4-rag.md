@@ -92,6 +92,27 @@ Without the filter, the 2024 policy wins: this is the 2025 incident. Freshness i
 - **Remaining rank-2 cases** (heading): ret-011, ret-012, ret-019 are paraphrases where a returns-policy chunk wins because it mentions "damaged". This is a candidate for the semantic ranker test (Basic tier, one day, ask first).
 - **Caveats:** 23 cases is small (±~10%), and the questions were written by us, not by Aisha's team. Grow the set before quoting these numbers outside engineering.
 
+## Answer eval: grounded prompt v1 (learner) vs v2 (review) (2026-12-07)
+`uv run python -m evals.run_grounded --versions 1,2` uses the same retrieved sources for both versions (heading index, top 5, current only). Grading is deterministic: the answer must contain the facts, cite the right document and not be blocked; no-answer cases must use the not-found sentence and cite nothing.
+
+| Prompt | Pass | Answerable (23) | No answer (3) | $/1k questions | Guard |
+|---|---|---|---|---|---|
+| v1 | 88% | 100% | 0%* | $0.66 | all passed |
+| **v2** | **100%** | **100%** | **100%** | $0.75 | all passed |
+
+\*v1 **did decline correctly** all 3 times ("The sources do not contain information about…"). It failed only because it didn't use a fixed sentence. Honest reading:
+- **The review's main worry didn't happen.** Despite the "never state Meridian facts" heading, v1 answered every answerable question correctly. Eval beats review: a predicted problem isn't a measured one.
+- **What v2 really buys:**
+  - a fixed, machine-detectable not-found sentence, which the UI and monitoring can count;
+  - one citation per sentence: v1 often put a single citation at the end of a paragraph;
+  - fewer embellishments. In ret-012, v1 added "at no charge" to the carrier collection, which the source doesn't say. The deterministic grader can't catch that, so a faithfulness judge comes next.
+- **Not yet tested:** injection hidden inside a document, conflicting sources, and permissions on restricted documents. The Northwind rates are answered to anyone (Week 5).
+- **Cost:** about $0.75 per 1,000 questions, against $0.48 for `/ask` without retrieval (five sources add about 1K input tokens).
+
+`/knowledge/ask` serves **v2** on the heading index. Search failure gives a 503, never an answer without sources. Guard additions:
+- a citation to a source id that wasn't sent is an `invented_citation` and gets one retry;
+- `typical_figure` is skipped for cited sentences (they quote the policy).
+
 ## Plan for the week (light)
 1. Learner: two chunking strategies in `services/knowledge/chunking.py` (tests in `tests/unit/test_chunking.py`).
 2. Claude: Terraform (storage, AI Search Free, embedding deployment, roles), and the ingestion script (Blob → Document Intelligence → chunk → embed → index).

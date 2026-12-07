@@ -1,5 +1,5 @@
 # Progress
-Current week: 4 in progress (RAG I: infra applied, layout fixtures + chunking done 6 Dec; next ingestion); ~2 weeks ahead | Phase: 1 – Foundations | Mode: teach (fast on fundamentals)
+Current week: 4 in progress (RAG I: chunking, ingestion, retrieval eval (heading 87/100/100), /knowledge/ask with prompt v2 (100% on 26 cases) done 7 Dec; next PRD v1 + faithfulness judge); ~2 weeks ahead | Phase: 1 – Foundations | Mode: teach (fast on fundamentals)
 
 ## Week 3 (21–27 Dec, started early 5 Dec): model router + eval harness v0. DONE (v0.3.0, 6 Dec)
 Cert link: AI-103 "Foundry models, deployments, prompt engineering".
