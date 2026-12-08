@@ -1,0 +1,142 @@
+"""Answer eval for /knowledge/ask: grounded prompt versions compared on the same sources.
+
+Deterministic grading (no judge yet):
+  answerable  pass = every answer_fact present (any accepted wording) AND at least one
+              citation points at a chunk of the expected document AND not blocked
+  no_answer   pass = says it couldn't find it AND cites nothing
+
+Retrieval runs once per question; every prompt version gets the same sources, so a
+difference between versions is the prompt, not the search.
+
+    uv run python -m evals.run_grounded --versions 1,2   # az login + KA_ endpoints
+Cost: ~26 questions x versions, ~1.5K tokens each on gpt-4.1-mini: about 2p per version.
+"""
+
+import argparse
+import asyncio
+import json
+import sys
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from services.knowledge.app import cost_usd
+from services.knowledge.ask import answer_question
+from services.knowledge.grounded import build_user_message, cited_sources, grounded_checks
+from services.knowledge.llm import FoundryChatClient
+from services.knowledge.prompts import load_prompt
+from services.knowledge.retrieval import SearchRetriever, Source
+from services.knowledge.settings import Settings
+
+_QUOTES = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"'})
+NOT_FOUND_MARKERS = (
+    "couldn't find",
+    "could not find",
+    "can't confirm",
+    "cannot confirm",
+    "can't find",
+    "not in meridian's documents",
+    "don't have information",
+    "no information",
+)
+
+
+def norm(text: str) -> str:
+    return text.translate(_QUOTES).lower()
+
+
+def grade(case: dict[str, Any], answer: str, cited: list[Source], guard: str) -> list[str]:
+    """Problems with this answer; empty list = pass."""
+    text = norm(answer)
+    if case["doc_id"] is None:
+        problems = [] if any(m in text for m in NOT_FOUND_MARKERS) else ["didn't say not found"]
+        return problems + ([f"cited {[s.sid for s in cited]}"] if cited else [])
+    problems = [
+        f"missing {group[0]!r}"
+        for group in case["answer_facts"]
+        if not any(norm(alt) in text for alt in group)
+    ]
+    if not any(s.doc_id == case["doc_id"] for s in cited):
+        problems.append(f"no citation to {case['doc_id']}" + ("" if cited else " (no citations)"))
+    if guard == "blocked":
+        problems.append("blocked by guard")
+    return problems
+
+
+async def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--golden", default="evals/golden/retrieval.v1.jsonl")
+    parser.add_argument("--versions", default="2", help="grounded prompt versions, e.g. 1,2")
+    args = parser.parse_args()
+
+    settings = Settings()  # type: ignore[call-arg]
+    lines = Path(args.golden).read_text(encoding="utf-8").splitlines()
+    cases = [json.loads(line) for line in lines if line.strip()]
+    prompts = [load_prompt(settings.grounded_prompt_id, int(v)) for v in args.versions.split(",")]
+
+    llm = FoundryChatClient(settings)
+    retriever = SearchRetriever(settings)
+    report: dict[str, Any] = {}
+    try:
+        retrieved = {c["id"]: await retriever.retrieve(c["question"]) for c in cases}
+        for prompt in prompts:
+            rows = []
+            for case in cases:
+                sources = retrieved[case["id"]]
+                result = await answer_question(
+                    llm,
+                    prompt,
+                    case["question"],
+                    settings.deployment,
+                    user=build_user_message(sources, case["question"]),
+                    checks=grounded_checks(case["question"], sources),
+                )
+                cited = cited_sources(result.text, sources)
+                problems = grade(case, result.text, cited, result.guard)
+                rows.append(
+                    {
+                        "id": case["id"],
+                        "type": case["type"],
+                        "passed": not problems,
+                        "problems": problems,
+                        "guard": result.guard,
+                        "guard_codes": list(result.violations),
+                        "cited": [s.chunk_id for s in cited],
+                        "answer": result.text,
+                        "cost_usd": cost_usd(result.input_tokens, result.output_tokens, settings),
+                    }
+                )
+            report[f"v{prompt.version}"] = rows
+    finally:
+        await llm.close()
+        await retriever.close()
+
+    print(f"{len(cases)} cases ({sum(c['doc_id'] is None for c in cases)} no_answer)")
+    print(f"  {'prompt':<7} {'pass':>5} {'answerable':>11} {'no_answer':>10} {'$/1k':>7}  guard")
+    for version, rows in report.items():
+        answerable = [r for r in rows if r["type"] != "no_answer"]
+        unanswerable = [r for r in rows if r["type"] == "no_answer"]
+        guard = [
+            f"{r['id']}:{r['guard']}{r['guard_codes']}" for r in rows if r["guard"] != "passed"
+        ]
+        cost = 1000 * sum(r["cost_usd"] for r in rows) / len(rows)
+        print(
+            f"  {version:<7} {sum(r['passed'] for r in rows) / len(rows):5.0%} "
+            f"{sum(r['passed'] for r in answerable) / len(answerable):11.0%} "
+            f"{sum(r['passed'] for r in unanswerable) / len(unanswerable):10.0%} "
+            f"{cost:7.3f}  {guard or 'all passed'}"
+        )
+        for r in rows:
+            if not r["passed"]:
+                excerpt = r["answer"].replace("\n", " ")[:110]
+                print(f"    {r['id']} [{r['type']}] {r['problems']}: {excerpt}")
+
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    out = Path("evals/reports") / f"grounded-{stamp}.json"
+    out.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(f"\n  report: {out}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(asyncio.run(main()))

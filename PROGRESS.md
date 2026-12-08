@@ -1,5 +1,5 @@
 # Progress
-Current week: 4 in progress (RAG I: infra applied, layout fixtures + chunking done 6 Dec; next ingestion); ~2 weeks ahead | Phase: 1 – Foundations | Mode: teach (fast on fundamentals)
+Current week: 4 in progress (RAG I: chunking, ingestion, retrieval eval (heading 87/100/100), /knowledge/ask with prompt v2 (100% on 26 cases) done 7 Dec; next PRD v1 + faithfulness judge); ~2 weeks ahead | Phase: 1 – Foundations | Mode: teach (fast on fundamentals)
 
 ## Week 3 (21–27 Dec, started early 5 Dec): model router + eval harness v0. DONE (v0.3.0, 6 Dec)
 Cert link: AI-103 "Foundry models, deployments, prompt engineering".
@@ -123,9 +123,11 @@ Accounts still needed: Azure budget alert (Week 0); Dynamics 365 trial (start ~W
 | 2026-12-04 | Week 2 platform check (env join role, OIDC interview, user-assigned MI) | n/a (model answers given, not attempted) | Revisit in next /quiz: linked-resource join check; OIDC answer framed for Helen (what leaks, blast radius, audit); user-assigned MI needs AZURE_CLIENT_ID |
 | 2026-12-05 | Ticket triage check (code vs prompt enforcement, ship-at-95% interview, strict structured output) | 2/3 | Q1 half: the reason to use code is that order_id is *checkable against the input* (substring); needs_human is a judgement with no ground truth in the text (and code could only safely *raise* it). Q2 half: good on coverage + user sign-off; add the cost of each error type, sample size (22 cases = ±~10%), human baseline, and mitigations (needs_human fallback, shadow mode, monitoring). Strong: AI-103 strict json_schema. Process: relabelled golden cases to match model output (labelling to the model) |
 | 2026-12-06 | Chunking check (split tables, tiny chunks interview, DI layout AI-103) | 2.5/3 | Q1 good: headerless half-table; add that the usual failure is a confident *wrong* answer (model guesses the column), not 'not found'. Q2 half: right that context is lost, also tiny chunks give vague vectors that crowd the top-k; 'pad from bigger chunks' too vague: name merge-small-sections (min_chars), contextual chunk header (title + heading path before embedding), small-to-big retrieval. Strong: AI-103 prebuilt-layout + markdown. Process: chunking needed a full fix after two half-applied changes (flush per heading, break after append) |
+| 2026-12-08 | Grounded answers check (503 vs unsourced answer, 100%-eval interview, AI Search filter AI-103) | 2.5/3 | Q1 good: add that without sources the model answers from general knowledge (the 2025 incident), and a 503 is honest UX. Q2 half: strong on self-written questions, small set and staff questions; missing grader blind spots (ret-012 'at no charge' passed), untested risks (injection in documents, conflicting sources, restricted leak) and production evidence (multiple runs, shadow/pilot, monitoring). Strong: AI-103 filter vs prompt/ranker/scoring profile |
 
 ## Weak spots to revisit
 - (Baseline from Session 0) Python typing/async/testing, HTTP APIs, Docker, CI/CD, IaC, LLM APIs.
+- Interview answers (3 quizzes running, 2026-12-05/06/08): strong on the data/user angle, consistently miss the risk + operations angle (what could go wrong, grader blind spots, monitoring, rollout). Practise a fixed frame: quality evidence, risks, rollout, monitoring.
 
 ## Cost log
 | Date | Est. monthly spend | Actions |
