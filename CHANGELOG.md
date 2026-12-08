@@ -2,6 +2,26 @@
 
 All notable changes, one entry per weekly tag. Format: [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.4.0] - 2026-12-08 (Week 4)
+### Added
+- RAG infrastructure (`infra/envs/dev/rag.tf`): documents storage account (keyless, versioned), **AI Search Free** with Entra ID only, `text-embedding-3-large` deployment (UK regional, NoAutoUpgrade), least-privilege roles.
+- Synthetic corpus (8 DOCX documents with metadata, incl. a superseded policy and a restricted contract) and Document Intelligence layout fixtures (`data/generate/capture_layout.py`).
+- Chunking (`services/knowledge/chunking.py`): fixed-size with overlap and heading-aware (tables kept whole, heading path).
+- Ingestion (`data/ingest.py`): Blob → Document Intelligence → chunk → contextual header → embed (1,024 dims) → AI Search, one index per chunking strategy.
+- Retrieval eval (`evals/run_retrieval.py`, 26-case golden set with lint tests): heading-aware recall@1/3/5 **87/100/100%** vs fixed 78/91/96%.
+- `POST /knowledge/ask`: hybrid search, grounded prompt `knowledge-grounded` **v3**, citations returned and checked in code (invented citations retried), 503 when search is unavailable.
+- Answer eval (`evals/run_grounded.py`): v3 **100% over 2 runs** at $0.81 per 1,000 questions.
+- PRD v1.1 for the knowledge assistant (`docs/product/prd-knowledge-assistant.md`).
+### Changed
+- `answer_question` takes the message and guard checks, so `/ask` and `/knowledge/ask` share the retry and fallback.
+- The guard's "typical figure" rule ignores cited sentences in grounded answers.
+### Security
+- Restricted documents are never retrieved (`audience/any(a: a eq 'all')`) until per-user permissions exist. Found after the first deploy, when the public dev endpoint could return the confidential supplier contract.
+### Known limitations
+- The dev endpoint is public with no sign-in (Week 5: Entra ID sign-in, per-user permissions, audit log).
+- Grading is deterministic: it can't detect embellishment or answers that don't fit the question (judge planned).
+- 26 synthetic questions; not yet tested with a planted injection document.
+
 ## [0.3.0] - 2026-12-06 (Week 3)
 ### Added
 - Rules-based model router (`services/knowledge/router.py`, pattern 2) and a `gpt-4o` 2024-11-20 deployment (UK regional, pinned, pay per token). The router is **off by default** (`KA_ROUTER_ENABLED`) after the evals below.
