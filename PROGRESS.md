@@ -127,6 +127,7 @@ Accounts still needed: Azure budget alert (Week 0); Dynamics 365 trial (start ~W
 
 ## Weak spots to revisit
 - (Baseline from Session 0) Python typing/async/testing, HTTP APIs, Docker, CI/CD, IaC, LLM APIs.
+- Interview answers (3 quizzes running, 2026-12-05/06/08): strong on the data/user angle, consistently miss the risk + operations angle (what could go wrong, grader blind spots, monitoring, rollout). Practise a fixed frame: quality evidence, risks, rollout, monitoring.
 
 ## Cost log
 | Date | Est. monthly spend | Actions |
