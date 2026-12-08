@@ -17,6 +17,11 @@ from services.knowledge.llm import TOKEN_SCOPE, ModelUnavailableError
 from services.knowledge.settings import Settings
 
 CURRENT_ONLY = "status eq 'current'"
+# Interim containment (2026-12-08) until Week 5 permission trimming: the endpoint has no user
+# identity yet and is public, so restricted documents (e.g. the Northwind contract, audience
+# procurement + finance) are never retrieved. Default deny: only documents for everyone.
+EVERYONE_ONLY = "audience/any(a: a eq 'all')"
+RETRIEVAL_FILTER = f"{CURRENT_ONLY} and {EVERYONE_ONLY}"
 _FIELDS = ["id", "doc_id", "title", "heading_path", "content", "effective_date", "source_file"]
 
 
@@ -96,7 +101,7 @@ class SearchRetriever:
             results = await self._search.search(
                 search_text=question,
                 vector_queries=[query],
-                filter=CURRENT_ONLY,
+                filter=RETRIEVAL_FILTER,
                 top=self._settings.top_k,
                 select=_FIELDS,
             )

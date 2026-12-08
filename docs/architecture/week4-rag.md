@@ -113,6 +113,11 @@ Without the filter, the 2024 policy wins: this is the 2025 incident. Freshness i
 - a citation to a source id that wasn't sent is an `invented_citation` and gets one retry;
 - `typical_figure` is skipped for cited sentences (they quote the policy).
 
+## Interim containment: restricted documents never retrieved (2026-12-08)
+After deploy, the public, unauthenticated dev endpoint could return the Northwind contract ("Confidential. For Procurement and Finance only"). Until Week 5 adds per-user permission trimming, retrieval uses **default deny**: `status eq 'current' and audience/any(a: a eq 'all')`. Restricted questions are graded as "not found".
+
+Eval v2 after containment: 96% (25/26). ret-022 (Northwind pallet rate) → not found ✅. **ret-023 failed in a new way: answering a neighbouring question.** Asked about Northwind's rebate to us, the model applied the *customer* service credits that Meridian pays (2/4/6%, cap 10%) and said "this general policy applies". Every sentence was cited and faithful to its source, but the answer was wrong. Citation checks can't catch this. The fix belongs in the prompt (don't extend a policy to a case it doesn't cover) plus a relevance judge.
+
 ## Plan for the week (light)
 1. Learner: two chunking strategies in `services/knowledge/chunking.py` (tests in `tests/unit/test_chunking.py`).
 2. Claude: Terraform (storage, AI Search Free, embedding deployment, roles), and the ingestion script (Blob → Document Intelligence → chunk → embed → index).
