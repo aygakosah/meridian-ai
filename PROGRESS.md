@@ -1,5 +1,20 @@
 # Progress
-Current week: 4 in progress (RAG I: chunking, ingestion, retrieval eval (heading 87/100/100), /knowledge/ask with prompt v2 (100% on 26 cases) done 7 Dec; next PRD v1 + faithfulness judge); ~2 weeks ahead | Phase: 1 – Foundations | Mode: teach (fast on fundamentals)
+Current week: 4 done (8 Dec, tagged v0.4.0, ~3 weeks ahead); Week 5 (RAG II: permissions, sign-in, agentic RAG) next | Phase: 1 – Foundations | Mode: teach (fast on fundamentals)
+
+## Week 4 (28 Dec–3 Jan, started early 6 Dec): RAG I, ingestion + retrieval + grounded answers. DONE (v0.4.0, 8 Dec)
+Cert link: AI-103 "Implement knowledge mining and information extraction" (Document Intelligence layout, AI Search vector/hybrid, filters).
+- [x] Infra (`rag.tf`, PR #28): docs storage (keyless, versioned), **AI Search Free** with Entra ID only (local auth off works on Free), `text-embedding-3-large` (UK regional, 1,024 dims), roles for learner + app (Search Index Data Reader)
+- [x] Document Intelligence `prebuilt-layout` → markdown on the DOCX corpus (8 pages ≈ 8p), saved as test fixtures. Findings: tables come back as HTML, headings one level deeper with the title repeated, list markers lost, no metadata (from manifest)
+- [x] Chunking (learner, PR #29): `chunk_fixed` + `chunk_by_heading` against 34 acceptance tests. Two half-applied fixes broke 17 tests; Claude fixed (flush per heading, (level, title) stack, break after append, real separator length)
+- [x] Ingestion `data/ingest.py` (PR #30): Blob → layout (cached) → chunk → contextual header → embed → 2 indexes (fixed 17 chunks, heading 34), 4,792 tokens ≈ $0.0006
+- [x] Retrieval golden set (26 cases; learner wrote 2, Claude 24; ret-002 doc + heading-as-evidence bugs fixed) + lint tests (evidence must be body text; freshness evidence absent from v2). **Recall@1/3/5: heading 87/100/100 vs fixed 78/91/96.** Without the status filter a superseded chunk outranks the answer in 3–4 of 23
+- [x] `/knowledge/ask` (PR #30): hybrid search (`status eq 'current'`), tagged sources, citations checked in code (`invented_citation` → retry), `typical_figure` skipped for cited sentences, 503 when search is down (never unsourced). Live in Azure via managed identity
+- [x] Grounded prompt: learner v1 → Claude review v2 → **learner v3 served** (PR #32). Eval (2 runs): v1 88% (declined correctly but no fixed sentence; review's over-refusal worry didn't happen), v2 96% (ret-023: answered a supplier-rebate question with customer service credits, every citation real), **v3 100%/100%** @ $0.81/1k
+- [x] **Security containment (PR #31):** after deploy, the public no-auth endpoint could return the confidential Northwind contract. Default deny until Week 5: `audience/any(a: a eq 'all')`. Verified live
+- [x] PRD v1.1 (`docs/product/prd-knowledge-assistant.md`, PR #33): learner v1 scored **5.5/10** by Priya (structure right; no numbers, owners, exit criteria; "controlled automatically" claim wrong); Claude wrote v1.1 at the learner's request
+- [ ] Carry to Week 5: per-user permission trimming + Entra ID sign-in on the endpoint + audit log (then Helen review); faithfulness/relevance judge (ret-012 "at no charge" passed the deterministic grader); planted-injection document test; "some documents aren't available to you" wording (v3 called Northwind "a customer"); prompt v4 review notes (in week4-rag.md)
+- [ ] Ask Priya before Basic AI Search (~£60/month, over the £50 learning budget): semantic ranker test (rank-2 paraphrases ret-011/012/019) and real-document size
+- [ ] Discovery with Aisha (baseline, users, documents + owners) by Fri 11 Dec
 
 ## Week 3 (21–27 Dec, started early 5 Dec): model router + eval harness v0. DONE (v0.3.0, 6 Dec)
 Cert link: AI-103 "Foundry models, deployments, prompt engineering".
@@ -101,7 +116,7 @@ Accounts still needed: Azure budget alert (Week 0); Dynamics 365 trial (start ~W
 |---|---|---|---|---|---|---|
 | 1 | Prompt and response (structured output) | Ticket triage | 2 | ☑ | ☑ | ☐ |
 | 2 | Prompt chaining and routing | Model router | 3 | ☑ | ☑ | ☑ |
-| 3 | RAG knowledge agent | Policy assistant | 4 | ☐ | ☐ | ☐ |
+| 3 | RAG knowledge agent | Policy assistant | 4 | ☑ | ☑ | ☐ |
 | 4 | Agentic RAG | Multi-hop questions | 5 | ☐ | ☐ | ☐ |
 | 5 | Tool-calling (ReAct) agent | Ops analyst | 6 | ☐ | ☐ | ☐ |
 | 6 | MCP server and client | ERP tools | 6 | ☐ | ☐ | ☐ |
@@ -135,6 +150,7 @@ Accounts still needed: Azure budget alert (Week 0); Dynamics 365 trial (start ~W
 | 2026-12-02 | £0 (nothing deployed, 0 resource groups) | Budget set: $50/month, alerts 50/80/100% + forecast 100% |
 | 2026-12-03 | < £3 expected for Week 1 | Created `rg-meridian-dev-uks`: Foundry resource (no standing cost), gpt-4.1-mini Standard (pay per token, ~$0.44–0.53/M in, ~$1.76–2.11/M out, third-party figures). Nothing idles at a cost |
 | 2026-12-04 | **£0.008 actual** (1 Nov–4 Dec, all Azure OpenAI tokens in `rg-meridian-dev-uks`) | Weekly /cost. PAYG: Foundry resource + 1 deployment (gpt-4.1-mini Standard, 10k TPM), no idle cost. Free Trial sub: learner's AI-103 practice resource (Foundry + Log Analytics + App Insights, no model deployments, £0). Nothing to tear down. ⚠ az default subscription had switched to Free Trial: fix before Terraform (Week 2) |
+| 2026-12-08 | < £1 for Week 4 (estimate; no Cost Management check this week) | New: docs storage (pennies), AI Search **Free** (£0), text-embedding-3-large (pay per token, ~$0.0006 per full ingest). Document Intelligence ~16p (two layout runs), evals ~20p. Nothing idles at a cost. Basic AI Search (~£60/month) **not** created: needs Priya's approval |
 
 ## Cert readiness
 - AI-103: 0% (not started). Target: Week 7, with a decision gate in Week 6.
