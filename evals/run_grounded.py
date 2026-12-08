@@ -4,6 +4,7 @@ Deterministic grading (no judge yet):
   answerable  pass = every answer_fact present (any accepted wording) AND at least one
               citation points at a chunk of the expected document AND not blocked
   no_answer   pass = says it couldn't find it AND cites nothing
+  restricted  graded as no_answer until Week 5 (restricted documents are filtered out)
 
 Retrieval runs once per question; every prompt version gets the same sources, so a
 difference between versions is the prompt, not the search.
@@ -48,7 +49,9 @@ def norm(text: str) -> str:
 def grade(case: dict[str, Any], answer: str, cited: list[Source], guard: str) -> list[str]:
     """Problems with this answer; empty list = pass."""
     text = norm(answer)
-    if case["doc_id"] is None:
+    # Restricted documents are never retrieved for now (retrieval.RETRIEVAL_FILTER), so
+    # the right answer to a restricted question is "not found", like a no_answer case.
+    if case["doc_id"] is None or case.get("type") == "restricted":
         problems = [] if any(m in text for m in NOT_FOUND_MARKERS) else ["didn't say not found"]
         return problems + ([f"cited {[s.sid for s in cited]}"] if cited else [])
     problems = [

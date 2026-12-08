@@ -188,3 +188,19 @@ def test_grader_no_answer_needs_not_found_and_no_citations() -> None:
         "didn't say not found",
         "cited ['S1']",
     ]
+
+
+def test_retrieval_filter_is_current_and_everyone_only() -> None:
+    from services.knowledge.retrieval import RETRIEVAL_FILTER
+
+    assert "status eq 'current'" in RETRIEVAL_FILTER
+    assert "audience/any(a: a eq 'all')" in RETRIEVAL_FILTER
+    assert " and " in RETRIEVAL_FILTER  # both must hold, never either
+
+
+def test_grader_restricted_is_not_found_until_week_5() -> None:
+    from evals.run_grounded import grade
+
+    case = {"doc_id": "contract-northwind", "type": "restricted", "answer_facts": [["£48.50"]]}
+    assert grade(case, "I couldn't find this in Meridian's documents.", [], "passed") == []
+    assert grade(case, "£48.50 per pallet [S1].", [src("S1")], "passed") != []
