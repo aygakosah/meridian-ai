@@ -124,7 +124,7 @@ The ranges overlap, so **permission trimming is not the cause**. Week 4's 87/100
 **OBO with the managed identity as the app's credential works in production** (the one step the docs didn't cover).
 
 ### Finding: revoking access takes minutes, not seconds
-After removing the tester from `sg-meridian-procurement` at 15:57, the Northwind rate was still returned at 15:59, 16:00 and 16:00:55, and first refused at 16:01:51 (about 4 minutes). Group membership is cached somewhere between Entra and AI Search. Consequences:
+After removing the tester from `sg-meridian-procurement` at 15:57, the Northwind rate was still returned at 15:59, 16:00 and 16:00:55, and first refused at 16:01:51 (about 4 minutes). Adding the tester back restored access within about 1 minute. Group membership is cached somewhere between Entra and AI Search, so removals are the slow direction. Consequences:
 - **Joiners/movers/leavers:** someone moved out of Procurement keeps access for a few minutes. Acceptable for a role change; for an urgent case (a leaver under investigation) disable the account, which also stops new sign-ins.
 - **Helen's review** should hear this from us, with the measured number, not discover it.
 - **ADR-003** gets this under Consequences → Bad.
