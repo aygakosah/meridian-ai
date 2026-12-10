@@ -17,3 +17,16 @@ output "search_endpoint" {
 output "docs_container_url" {
   value = "${azurerm_storage_account.docs.primary_blob_endpoint}${azurerm_storage_container.documents.name}"
 }
+
+output "knowledge_api_client_id" {
+  description = "Client id of the knowledge API app registration; get a token with: az account get-access-token --scope api://<id>/Knowledge.Ask"
+  value       = azuread_application.knowledge.client_id
+}
+
+output "group_ids" {
+  description = "Audience label -> Entra group id, used by ingestion to fill the group_ids permission field."
+  value = {
+    procurement = azuread_group.procurement.object_id
+    finance     = azuread_group.finance.object_id
+  }
+}

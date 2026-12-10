@@ -1,0 +1,87 @@
+# Week 5: RAG II, permission-aware retrieval (security trimming)
+
+## Why
+Today `/knowledge/ask` is a public URL with no sign-in. Week 4 contained one leak (the Northwind contract) by hiding every restricted document from everyone. That's safe but useless for the people who *should* see them: Procurement and Finance need supplier rates. **Security trimming** means each user only retrieves chunks they're allowed to read, so the model can't leak what it never saw. This is the condition Priya set at discovery ("permission-aware retrieval") and the first thing Helen will test. It's also a top OWASP LLM risk (sensitive information disclosure).
+- AI Engineers build it.
+- Solutions Architects choose where enforcement lives.
+- FDEs map Meridian's real groups to documents.
+- PMs own "who should see what" with the business.
+
+## Concept
+
+```mermaid
+flowchart LR
+  U[Staff member] -->|sign in, Entra ID + MFA| A[Container Apps auth<br/>rejects anonymous: 401]
+  A -->|request + identity headers| K[knowledge app]
+  K --> Q{Where are permissions enforced?}
+  Q -->|Option A: security filter| F[App builds filter from user's groups<br/>audience/any... search.in]
+  Q -->|Option B: native ACL| N[App forwards the user's token<br/>x-ms-query-source-authorization<br/>Search resolves groups via Graph]
+  F --> S[(AI Search)]
+  N --> S
+  S -->|only chunks this user may read| K
+  K -->|answer + citations| U
+  K -->|audit: user id, chunk ids, cited| L[(Log Analytics)]
+```
+
+Three layers, all needed:
+1. **Authentication:** who is calling. Container Apps built-in auth with Entra ID; anonymous calls get 401. Today: none.
+2. **Authorisation at retrieval:** which chunks this user may read. This is the decision below.
+3. **Audit:** who asked, which chunks were retrieved and cited, never the question text. Helen will ask for this first.
+
+## The decision (ADR-003, learner)
+| | **A. Security filter pattern** | **B. Native document-level access control** |
+|---|---|---|
+| Status | GA, long-standing | GA for push ingestion with REST `2026-10-01` (docs updated Nov–Dec 2026) |
+| Who enforces | **Our code** builds an OData filter from the user's groups on every query | **The search service** resolves the user's Entra groups (Graph, on behalf of the user) and trims |
+| What we store | Group ids or labels in a filterable field (we have `audience`) | `groupIds` field with `permissionFilter`; index `permissionFilterOption: enabled` |
+| Failure mode | A bug or a forgotten filter leaks | Fails closed: no user token → protected content not returned; unresolved groups grant nothing |
+| Moving parts | Groups from the sign-in token (overage above ~200 groups) or a Graph call | User's delegated token forwarded on every query (+ our own Search role); first queries slower (permission resolution) |
+| Unknowns | Few | Answered by the spike (below): works on Free; token audience is `https://search.azure.com` |
+| Tests | Easy: pure function, unit tests | Needs real Entra users/groups for integration tests |
+
+Microsoft's own caveat for option A: "There's no authentication or authorization through the security principal": the application must authenticate users, apply the filter to every query and prevent bypasses.
+
+**Plan: spike before deciding.** Test option B on the Free tier with a throwaway index (the 3rd and last free index), two Entra security groups and one test document. If it works, ADR-003 compares two real options; if not, the evidence says why we chose A.
+
+### Spike results (10 Dec 2026, option B on the Free tier)
+Setup: throwaway index `spike-acl` (REST `2026-10-01`, `permissionFilterOption: enabled`, field `group_ids` with `permissionFilter: groupIds`), deleted afterwards. Groups `sg-meridian-procurement` (learner is a member) and `sg-meridian-finance` (not a member). Four documents: Procurement-only, Finance-only, `["all"]`, and `[]` (no value).
+
+| Test | Documents returned | Meaning |
+|---|---|---|
+| A. Service token only, no user token | `everyone` | Fails closed: only `["all"]` documents come back |
+| B. User token, audience `https://search.azure.com` | `everyone`, `procurement` | Trimmed to the user's groups; Finance hidden |
+| B2. User token for Microsoft Graph | 401 `InvalidAudience` | The audience must be Search |
+| C. Header `x-ms-enable-elevated-read: true` | all four | **Bypass for debugging**: needs `contentSecurity/elevatedOperations/read`, which is in *Search Index Data Contributor* |
+| D. User token + a filter asking for Finance documents | none | A filter can narrow but never widen permissions |
+
+What this means for the ADR:
+- **Free tier works**, so option B needs no paid upgrade and no approval from Priya.
+- **`[]` means nobody, `["all"]` means everyone.** Default deny is built in.
+- **The app's identity must never hold Search Index Data Contributor**, or code could send the elevated-read header. Today it has *Search Index Data Reader* only (checked). The ingestion identity (you, locally) has Contributor.
+- **New moving part for B:** the app needs the user's token *for Search*, but the sign-in token is for our API. The app must swap it with the **on-behalf-of (OBO) flow**, which needs the app registration to hold a credential (a federated credential on the managed identity avoids a secret). Option A instead reads the user's groups from the sign-in token and builds the filter itself.
+
+
+## Cost
+| Item | Cost |
+|---|---|
+| Entra security groups, app registration, Container Apps built-in auth | £0 |
+| Throwaway spike index (Free tier, created and deleted 10 Dec) | £0 |
+| Basic AI Search | Not needed for permissions (the spike showed Free works); still ~£60/month if we later want the semantic ranker |
+
+## Plan for the week
+1. ~~Claude: spike option B on Free (evidence for the ADR).~~ Done 10 Dec: works.
+2. **Learner: ADR-003** (where permissions are enforced), written from the spike evidence.
+3. Claude: Entra sign-in on the Container App (Terraform: app registration + auth config; CI smoke test gets a token through GitHub OIDC). **Learner: permission test cases**: who must and must not see which document (the golden set for leaks).
+4. Build the chosen option + audit log; remove the Week 4 "everyone only" stopgap.
+5. CI eval gate: retrieval + grounded evals on every PR, with thresholds that block a merge.
+6. Agentic RAG (pattern 4): multi-hop questions that need two documents (learner writes the planning prompt).
+7. Faithfulness/relevance judge; planted injection document test.
+8. Demo script + known limitations → **GATE 1**.
+
+## Step 3 design: sign-in and OBO (10 Dec 2026)
+- **Tokens are validated in our code, not by Container Apps built-in sign-in.** Reasons: azurerm 5.x has no resource for built-in sign-in (it would need the `azapi` provider); the docs don't say whether the user's token reaches the app behind it, and OBO needs that exact token; and validating in code is unit-testable (401 without a token, wrong audience, expired, app-only token). We use PyJWT against Entra's published signing keys: the same thing Microsoft's own libraries do for web APIs.
+- **App registration `meridian-knowledge-dev`** (Terraform, `infra/envs/dev/auth.tf`): single tenant; delegated scope `Knowledge.Ask`; v2 tokens; delegated permission to Azure AI Search `user_impersonation` with tenant-wide admin consent; Azure CLI pre-authorised for local testing.
+- **No client secret:** the app registration trusts the Container App's user-assigned managed identity through a federated credential (audience `api://AzureADTokenExchange`). The docs show this for app-only tokens; **OBO with it is not explicitly documented**, so we test it live before relying on it. Fallback: option A from ADR-003.
+- **SDK support:** `azure-search-documents` 12.1.0 (GA, 11 Nov 2026) already has `permission_filter`, `permission_filter_option` and `query_source_authorization` (API `2026-10-01` by default), so no raw REST calls are needed.
+- **Known gap:** any account in the tenant can sign in. Limiting the app to assigned groups needs Entra ID P1 (paid per user). Search still trims what each user can read, so this limits *who can ask*, not *what leaks*. Revisit before a real pilot.
+- **Callers without a user (CI smoke tests, other services):** OBO only works for user tokens, so app-only tokens are rejected with 403.
