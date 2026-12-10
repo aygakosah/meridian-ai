@@ -17,6 +17,7 @@ from azure.search.documents.models import VectorizedQuery
 from openai import APIError, AsyncOpenAI
 
 from services.knowledge.llm import TOKEN_SCOPE, ModelUnavailableError
+from services.knowledge.search_retry import AsyncSearchQueryRetryPolicy
 from services.knowledge.settings import Settings
 
 CURRENT_ONLY = "status eq 'current'"
@@ -78,7 +79,10 @@ class SearchRetriever:
             max_retries=3,
         )
         self._search = SearchClient(
-            settings.search_endpoint, settings.search_index, self._credential
+            settings.search_endpoint,
+            settings.search_index,
+            self._credential,
+            retry_policy=AsyncSearchQueryRetryPolicy(),  # retry dropped connections
         )
         self._settings = settings
 

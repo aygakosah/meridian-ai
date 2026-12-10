@@ -131,9 +131,9 @@ def summary_markdown(checks: list[Check]) -> str:
     for c in checks:
         as_count = not c.higher_is_better
         bar = fmt(c.bar, as_count) if c.bar is not None else "**not set**"
-        op = "≤" if as_count else "≥"
+        op = "<=" if as_count else ">="
         kind = " (guardrail)" if c.guardrail else ""
-        result = "✅" if c.passed else "❌"
+        result = "pass" if c.passed else "**FAIL**"
         lines.append(
             f"| {c.eval} | {c.name}{kind} | {fmt(c.value, as_count)} | {op} {bar} | {result} |"
         )

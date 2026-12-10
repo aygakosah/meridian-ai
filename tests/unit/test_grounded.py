@@ -347,3 +347,16 @@ def test_audit_log_has_user_and_chunks_but_not_question(caplog: pytest.LogCaptur
     )
     assert "user=oid-42" in line and "retrieved=" in line
     assert "Northwind" not in line and TEST_TOKEN not in caplog.text
+
+
+def test_search_queries_retry_dropped_connections() -> None:
+    # Free-tier search drops connections under load; a query is safe to repeat (search_retry.py).
+    from services.knowledge.retrieval import SearchRetriever
+    from services.knowledge.search_retry import AsyncSearchQueryRetryPolicy
+
+    retriever = SearchRetriever(
+        Settings(azure_endpoint="https://example.invalid", search_endpoint="https://s.invalid")
+    )
+    policies = retriever._search._client._pipeline._impl_policies
+    retry = next(p for p in policies if isinstance(p, AsyncSearchQueryRetryPolicy))
+    assert "POST" in retry._method_whitelist

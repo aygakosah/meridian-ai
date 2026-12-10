@@ -31,6 +31,7 @@ from openai import OpenAI
 
 from services.knowledge.llm import TOKEN_SCOPE
 from services.knowledge.search_index import STRATEGIES, Strategy, index_name
+from services.knowledge.search_retry import SearchQueryRetryPolicy
 from services.knowledge.settings import Settings
 
 KS = (1, 3, 5)
@@ -149,7 +150,12 @@ def run_strategy(
 ) -> None:
     """One strategy, each filter: recall@k and leak checks, stored in report."""
     assert settings.search_endpoint
-    with SearchClient(settings.search_endpoint, index_name(strategy), credential) as search:
+    with SearchClient(
+        settings.search_endpoint,
+        index_name(strategy),
+        credential,
+        retry_policy=SearchQueryRetryPolicy(),
+    ) as search:
         for label, flt in filters:
             ranks: list[int | None] = []
             stale: list[str] = []
