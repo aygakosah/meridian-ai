@@ -70,6 +70,7 @@ Why: driver 1 outweighs the others. With option A, a mistake in our code leaks r
   - **Testing:** CI needs real Entra test users or groups, not just unit tests.
   - **Re-ingestion:** changing which groups may read a *document* means re-ingesting its chunks.
   - **Latency:** the service resolves groups per query, so first queries may be slower.
+  - **Revocation delay (measured 10 Dec):** removing a user from a group took about 4 minutes to stop their access. For urgent removals, disable the account.
 - **Guardrails** (enforced, not just intended):
   - the app's managed identity is assigned **Search Index Data Reader only**, defined in Terraform; a CI test fails if it holds *Search Index Data Contributor* or any role with elevated read;
   - our code never sends `x-ms-enable-elevated-read`; a unit test checks the request headers;

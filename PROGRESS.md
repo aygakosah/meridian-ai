@@ -1,5 +1,18 @@
 # Progress
-Current week: 4 done (8 Dec, tagged v0.4.0, ~3 weeks ahead); Week 5 (RAG II: permissions, sign-in, agentic RAG) next | Phase: 1 – Foundations | Mode: teach (fast on fundamentals)
+Current week: 5 in progress (started 10 Dec, ~3 weeks ahead): permissions done; CI eval gate, agentic RAG, judge next | Phase: 1 – Foundations | Mode: teach (fast on fundamentals)
+
+## Week 5 (4–10 Jan, started early 10 Dec): RAG II, permissions + sign-in + agentic RAG. IN PROGRESS
+- [x] Spike: AI Search native document-level access works on the Free tier (fails closed, trims to groups, filters can't widen, elevated read is the bypass) → `docs/architecture/week5-permissions.md` (10 Dec)
+- [x] ADR-003 permission trimming: option B (search service enforces), OBO, guardrails, P1–P5 (learner v1; Claude wrote v2 at the learner's request) (10 Dec)
+- [x] Entra app registration, groups, federated credential in Terraform (PR #35, learner applied) (10 Dec)
+- [x] Sign-in on all endpoints except /health; OBO; `group_ids` permission field; stopgap removed; audit log with user id (PR #36) (10 Dec)
+- [x] Live P1–P5 + forged token all pass; OBO with managed identity works in prod. Findings: revoking group access takes ~4 min; retrieval ranking varies run to run (R@1 65–87%) (10 Dec)
+- [ ] CI eval gate (several runs, min/mean, thresholds)
+- [ ] Agentic RAG, pattern 4 (learner writes the planning prompt)
+- [ ] Faithfulness/relevance judge; planted-injection document test
+- [ ] Prompt v4: wording for "documents not available to you" (agree with Helen)
+- [ ] Demo script + known limitations → GATE 1
+- [ ] Owed: Aisha discovery (Fri 11 Dec), `/cost` (Fri 11 Dec), Helen review of permissions
 
 ## Week 4 (28 Dec–3 Jan, started early 6 Dec): RAG I, ingestion + retrieval + grounded answers. DONE (v0.4.0, 8 Dec)
 Cert link: AI-103 "Implement knowledge mining and information extraction" (Document Intelligence layout, AI Search vector/hybrid, filters).

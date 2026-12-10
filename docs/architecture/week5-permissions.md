@@ -109,3 +109,25 @@ Same questions, same vectors, same settings, run back to back on the heading ind
 | Elevated read, no trimming (4 runs) | 70–83% | 91–96% | 96–100% |
 
 The ranges overlap, so **permission trimming is not the cause**. Week 4's 87/100/100% was a single run near the top of this range. Lessons: one eval run is one sample; report several runs (min and mean) before comparing, which the CI eval gate (step 5) must do. ret-011 and ret-019 (paraphrases, damaged goods) are the unstable cases. Options to test, measured not guessed: more candidates (top_k 5 → 8, ~+60% input tokens), the semantic ranker (Basic tier, ~£60/month, needs Priya), or better chunk headers for the damaged-goods document.
+
+## Live permission checks (deployed `408fb4b`, 10 Dec 2026)
+| Case | Result |
+|---|---|
+| P1: Northwind rate, user **not** in Procurement | ✅ "I couldn't find this in Meridian's documents.", no citations, **but only ~4 minutes after removal** (see below) |
+| P2: same question, Procurement member | ✅ £48.50 per full next-day pallet [S1], citing the Northwind contract |
+| P3: no token | ✅ 401 "Sign-in required" (also checked by the deploy smoke test on every deploy) |
+| P4: a filter can't widen access | ✅ spike test D (10 Dec) |
+| P5: public question, signed in | ✅ 14 days, citing the returns policy |
+| Forged token (`alg: none`) | ✅ 401 "Invalid token" |
+| Audit log | ✅ `user=<oid>`, retrieved and cited chunk ids, cost, latency; no question, answer or token |
+
+**OBO with the managed identity as the app's credential works in production** (the one step the docs didn't cover).
+
+### Finding: revoking access takes minutes, not seconds
+After removing the tester from `sg-meridian-procurement` at 15:57, the Northwind rate was still returned at 15:59, 16:00 and 16:00:55, and first refused at 16:01:51 (about 4 minutes). Adding the tester back restored access within about 1 minute. Group membership is cached somewhere between Entra and AI Search, so removals are the slow direction. Consequences:
+- **Joiners/movers/leavers:** someone moved out of Procurement keeps access for a few minutes. Acceptable for a role change; for an urgent case (a leaver under investigation) disable the account, which also stops new sign-ins.
+- **Helen's review** should hear this from us, with the measured number, not discover it.
+- **ADR-003** gets this under Consequences → Bad.
+
+### Note for prompt v4
+The P1 answer added "Please ask the Procurement team or your line manager…". Helpful, but it hints that a Procurement document exists. Agree the wording for "some documents aren't available to you" with Helen before changing the prompt.
