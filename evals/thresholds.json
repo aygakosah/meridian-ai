@@ -1,0 +1,20 @@
+{
+  "_about": "Quality bars for the CI eval gate (evals/gate.py). null = not set = the gate fails. Guardrails (0 restricted leaks; restricted and no-answer cases pass every run) are fixed in gate.py, not here. Triage bars live in evals/run_triage.py (agreed with Priya).",
+  "retrieval": {
+    "runs": 3,
+    "recall_at_1_mean": null,
+    "recall_at_5_mean": null,
+    "_why": "TODO (learner): one sentence per bar, from the measured ranges"
+  },
+  "grounded": {
+    "runs": 2,
+    "pass_rate_mean": null,
+    "pass_rate_worst_run": null,
+    "_why": "TODO (learner)"
+  },
+  "ask": {
+    "runs": 1,
+    "pass_rate_mean": null,
+    "_why": "TODO (learner)"
+  }
+}

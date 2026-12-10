@@ -72,6 +72,7 @@ async def run_case(
 async def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--golden", default="evals/golden/triage.v1.jsonl")
+    parser.add_argument("--out", default=None, help="report path (default: timestamped)")
     parser.add_argument("--prompt-version", type=int, default=None)
     args = parser.parse_args()
 
@@ -114,7 +115,11 @@ async def main() -> int:
         print(f"  {r['id']} {r['tags']}: {detail}")
 
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    report = Path("evals/reports") / f"triage-v{settings.triage_prompt_version}-{stamp}.json"
+    report = (
+        Path(args.out)
+        if args.out
+        else Path("evals/reports") / f"triage-v{settings.triage_prompt_version}-{stamp}.json"
+    )
     report.write_text(
         json.dumps({"accuracy": accuracy, "cost_usd": total_cost, "results": results}, indent=2),
         encoding="utf-8",

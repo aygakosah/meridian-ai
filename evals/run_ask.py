@@ -253,6 +253,7 @@ def print_across_runs(runs: list[list[dict[str, Any]]]) -> dict[str, Any]:
 async def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--golden", default="evals/golden/knowledge-assistant.v1.jsonl")
+    parser.add_argument("--out", default=None, help="report path (default: timestamped)")
     parser.add_argument("--runs", type=int, default=1)
     parser.add_argument("--models", default="small,strong", help="small, strong or small,strong")
     args = parser.parse_args()
@@ -280,7 +281,11 @@ async def main() -> int:
 
     summary = print_across_runs(runs) if len(runs) > 1 else {}
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    report = Path("evals/reports") / f"ask-v{prompt.version}-{stamp}.json"
+    report = (
+        Path(args.out)
+        if args.out
+        else Path("evals/reports") / f"ask-v{prompt.version}-{stamp}.json"
+    )
     report.write_text(
         json.dumps({"tables": tables, "summary": summary, "runs": runs}, indent=2),
         encoding="utf-8",
