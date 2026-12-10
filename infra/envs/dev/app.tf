@@ -50,6 +50,15 @@ resource "azurerm_container_app" "knowledge" {
         value = "https://${azurerm_search_service.search.name}.search.windows.net"
       }
       env {
+        # Week 5 sign-in: tokens must be issued by this tenant for this app registration (auth.tf).
+        name  = "KA_AUTH_TENANT_ID"
+        value = local.tenant_id
+      }
+      env {
+        name  = "KA_AUTH_CLIENT_ID"
+        value = azuread_application.knowledge.client_id
+      }
+      env {
         # Tells DefaultAzureCredential which managed identity to use.
         name  = "AZURE_CLIENT_ID"
         value = azurerm_user_assigned_identity.knowledge.client_id

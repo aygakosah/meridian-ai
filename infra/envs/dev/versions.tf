@@ -6,6 +6,10 @@ terraform {
       source  = "hashicorp/azurerm"
       version = "~> 5.0" # 5.x only: a future 6.0 with breaking changes is never picked up silently
     }
+    azuread = {
+      source  = "hashicorp/azuread"
+      version = "~> 3.10" # Entra ID: groups, app registration, consent (Week 5)
+    }
   }
 
   # State lives in the storage account created by infra/bootstrap/bootstrap.ps1.
@@ -26,4 +30,8 @@ provider "azurerm" {
   subscription_id = "e00a660c-100e-4543-be6d-5c689454ba75"
   # Don't auto-register every Azure service; bootstrap registers the ones we use.
   resource_provider_registrations = "none"
+}
+
+provider "azuread" {
+  # Uses the same az login (locally) as azurerm. Needs rights to create app registrations.
 }

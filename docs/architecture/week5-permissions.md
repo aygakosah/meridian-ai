@@ -77,3 +77,11 @@ What this means for the ADR:
 6. Agentic RAG (pattern 4): multi-hop questions that need two documents (learner writes the planning prompt).
 7. Faithfulness/relevance judge; planted injection document test.
 8. Demo script + known limitations → **GATE 1**.
+
+## Step 3 design: sign-in and OBO (10 Dec 2026)
+- **Tokens are validated in our code, not by Container Apps built-in sign-in.** Reasons: azurerm 5.x has no resource for built-in sign-in (it would need the `azapi` provider); the docs don't say whether the user's token reaches the app behind it, and OBO needs that exact token; and validating in code is unit-testable (401 without a token, wrong audience, expired, app-only token). We use PyJWT against Entra's published signing keys: the same thing Microsoft's own libraries do for web APIs.
+- **App registration `meridian-knowledge-dev`** (Terraform, `infra/envs/dev/auth.tf`): single tenant; delegated scope `Knowledge.Ask`; v2 tokens; delegated permission to Azure AI Search `user_impersonation` with tenant-wide admin consent; Azure CLI pre-authorised for local testing.
+- **No client secret:** the app registration trusts the Container App's user-assigned managed identity through a federated credential (audience `api://AzureADTokenExchange`). The docs show this for app-only tokens; **OBO with it is not explicitly documented**, so we test it live before relying on it. Fallback: option A from ADR-003.
+- **SDK support:** `azure-search-documents` 12.1.0 (GA, 11 Nov 2026) already has `permission_filter`, `permission_filter_option` and `query_source_authorization` (API `2026-10-01` by default), so no raw REST calls are needed.
+- **Known gap:** any account in the tenant can sign in. Limiting the app to assigned groups needs Entra ID P1 (paid per user). Search still trims what each user can read, so this limits *who can ask*, not *what leaks*. Revisit before a real pilot.
+- **Callers without a user (CI smoke tests, other services):** OBO only works for user tokens, so app-only tokens are rejected with 403.
