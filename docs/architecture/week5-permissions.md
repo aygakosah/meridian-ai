@@ -85,3 +85,27 @@ What this means for the ADR:
 - **SDK support:** `azure-search-documents` 12.1.0 (GA, 11 Nov 2026) already has `permission_filter`, `permission_filter_option` and `query_source_authorization` (API `2026-10-01` by default), so no raw REST calls are needed.
 - **Known gap:** any account in the tenant can sign in. Limiting the app to assigned groups needs Entra ID P1 (paid per user). Search still trims what each user can read, so this limits *who can ask*, not *what leaks*. Revisit before a real pilot.
 - **Callers without a user (CI smoke tests, other services):** OBO only works for user tokens, so app-only tokens are rejected with 403.
+
+## Step 4 build: permission-aware retrieval (10 Dec 2026)
+- **Sign-in on every endpoint except `/health`** (`services/knowledge/auth.py`): signature → issuer/tenant → audience → expiry → scope. 401 for a bad or missing token, 403 for app-only tokens or a missing scope, 503 if sign-in isn't configured (never "open"). 25 unit tests sign real RS256 tokens, including forged and tampered ones.
+- **OBO** (`services/knowledge/search_tokens.py`): the user's token becomes a Search token for the same user, with the managed identity as the app's credential. If the exchange fails, the answer is 503; we never search without the user.
+- **Index:** `group_ids` (`permissionFilter: groupIds`, not retrievable) on both indexes; ingestion maps manifest audiences to Entra groups (`KA_GROUP_IDS`) and stops on an unknown label. **The stopgap filter is removed**; the code filter is freshness only.
+- **Audit:** every log line has `user=<oid>` plus retrieved and cited chunk ids; never the question, answer or token.
+- **CI smoke test** can't sign in as a user, so it now checks `/health` is 200 and `/ask` and `/knowledge/ask` return 401 without a token.
+
+### Evidence
+| Check | Result |
+|---|---|
+| Retrieval eval, no user token: restricted chunks returned | **0** (2 leak checks, both indexes, with and without the status filter) |
+| Retrieval eval `--as-me` (Procurement member) | Restricted questions retrieved and scored like the others (23 cases) |
+| Answer eval, prompt v3, no user token | 92%: both restricted cases "not found" ✅; ret-011 and ret-019 failed because retrieval missed their chunk this run (see below) |
+
+### Finding: retrieval ranking varies between identical runs
+Same questions, same vectors, same settings, run back to back on the heading index:
+
+| Mode | R@1 | R@3 | R@5 |
+|---|---|---|---|
+| As a Procurement user (5 runs) | 65–87% | 87–96% | 96–100% |
+| Elevated read, no trimming (4 runs) | 70–83% | 91–96% | 96–100% |
+
+The ranges overlap, so **permission trimming is not the cause**. Week 4's 87/100/100% was a single run near the top of this range. Lessons: one eval run is one sample; report several runs (min and mean) before comparing, which the CI eval gate (step 5) must do. ret-011 and ret-019 (paraphrases, damaged goods) are the unstable cases. Options to test, measured not guessed: more candidates (top_k 5 → 8, ~+60% input tokens), the semantic ranker (Basic tier, ~£60/month, needs Priya), or better chunk headers for the damaged-goods document.

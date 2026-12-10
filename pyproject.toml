@@ -37,3 +37,4 @@ select = ["E", "W", "F", "I", "UP", "B"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
+explicit_package_bases = true  # tests/ has no __init__.py; module names come from paths

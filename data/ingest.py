@@ -3,6 +3,7 @@
     uv run python -m data.generate.build_corpus     # Markdown sources -> DOCX + manifest.json
     $env:KA_AZURE_ENDPOINT = "<terraform output foundry_endpoint>"
     $env:KA_SEARCH_ENDPOINT = "<terraform output search_endpoint>"
+    $env:KA_GROUP_IDS = terraform -chdir=infra/envs/dev output -json group_ids
     uv run python -m data.ingest                    # all keyless: needs `az login`
 
 Builds one index per chunking strategy (meridian-docs-fixed, meridian-docs-heading) so the
@@ -35,6 +36,7 @@ from services.knowledge.llm import TOKEN_SCOPE
 from services.knowledge.search_index import (
     STRATEGIES,
     Strategy,
+    allowed_groups,
     build_index,
     embedding_text,
     index_name,
@@ -102,6 +104,9 @@ def main() -> None:
     if not settings.search_endpoint:
         raise SystemExit("Set KA_SEARCH_ENDPOINT (terraform output search_endpoint)")
     manifest: list[dict[str, Any]] = json.loads((CORPUS / "manifest.json").read_text("utf-8"))
+    # Check every document's audience maps to Entra groups BEFORE deleting any index.
+    for meta in manifest:
+        allowed_groups(meta["audience"], settings.group_ids)
 
     credential = DefaultAzureCredential()  # your `az login`: roles granted in rag.tf
     container = ContainerClient.from_container_url(args.container_url, credential=credential)
@@ -132,7 +137,7 @@ def main() -> None:
             )
             tokens += response.usage.total_tokens
             vectors = [d.embedding for d in response.data]
-            docs.extend(to_search_documents(meta, chunks, vectors))
+            docs.extend(to_search_documents(meta, chunks, vectors, settings.group_ids))
         with SearchClient(settings.search_endpoint, name, credential) as search:
             results = search.upload_documents(docs)
         failed = [r.key for r in results if not r.succeeded]

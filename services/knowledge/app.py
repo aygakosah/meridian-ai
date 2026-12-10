@@ -2,7 +2,10 @@
 
 Run locally (after `az login`):
     $env:KA_AZURE_ENDPOINT = "https://<resource>.cognitiveservices.azure.com"
+    $env:KA_AUTH_TENANT_ID = "<tenant id>"; $env:KA_AUTH_CLIENT_ID = "<knowledge_api_client_id>"
     uv run fastapi dev services/knowledge/app.py
+Call it with a token from `az account get-access-token --scope api://<client id>/Knowledge.Ask`.
+/knowledge/ask answers 503 locally: the OBO exchange needs the Container App's managed identity.
 """
 
 import logging
@@ -10,10 +13,17 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from services.knowledge.ask import answer_question
+from services.knowledge.auth import (
+    Authenticator,
+    AuthError,
+    EntraTokenValidator,
+    User,
+    bearer_token,
+)
 from services.knowledge.grounded import build_user_message, cited_sources, grounded_checks
 from services.knowledge.llm import (
     ChatClient,
@@ -25,6 +35,11 @@ from services.knowledge.llm import (
 from services.knowledge.prompts import Prompt, load_prompt
 from services.knowledge.retrieval import Retriever, SearchRetriever, SearchUnavailableError
 from services.knowledge.router import RouteDecision, route_question
+from services.knowledge.search_tokens import (
+    OboSearchTokens,
+    SearchTokenError,
+    SearchTokenProvider,
+)
 from services.knowledge.settings import Settings
 from services.knowledge.triage import route, triage_email
 from services.knowledge.triage_schema import TicketTriage
@@ -105,6 +120,8 @@ def create_app(
     client: ChatClient | None = None,
     settings: Settings | None = None,
     retriever: Retriever | None = None,
+    authenticator: Authenticator | None = None,
+    search_tokens: SearchTokenProvider | None = None,
 ) -> FastAPI:
     """Build the app. Tests pass fakes and settings; production passes nothing."""
 
@@ -129,6 +146,31 @@ def create_app(
             app.state.retriever = real_search
         else:
             app.state.retriever = None
+        # Sign-in is required on every endpoint except /health. Without KA_AUTH_* settings
+        # those endpoints answer 503: never "no sign-in" (Week 5, ADR-003).
+        if authenticator is not None:
+            app.state.authenticator = authenticator
+        elif cfg.auth_tenant_id and cfg.auth_client_id:
+            app.state.authenticator = EntraTokenValidator(
+                cfg.auth_tenant_id, cfg.auth_client_id, cfg.auth_scope
+            )
+        else:
+            app.state.authenticator = None
+        real_tokens = None
+        if search_tokens is not None:
+            app.state.search_tokens = search_tokens
+        elif (
+            client is None
+            and cfg.auth_tenant_id
+            and cfg.auth_client_id
+            and cfg.managed_identity_client_id
+        ):
+            real_tokens = OboSearchTokens(
+                cfg.auth_tenant_id, cfg.auth_client_id, cfg.managed_identity_client_id
+            )
+            app.state.search_tokens = real_tokens
+        else:
+            app.state.search_tokens = None
         if client is not None:
             app.state.client = client
             yield
@@ -141,6 +183,8 @@ def create_app(
             await real.close()
             if real_search is not None:
                 await real_search.close()
+            if real_tokens is not None:
+                real_tokens.close()
 
     app = FastAPI(title="Meridian knowledge assistant", lifespan=lifespan)
 
@@ -160,6 +204,20 @@ def create_app(
         result: Settings = request.app.state.settings
         return result
 
+    async def current_user(
+        request: Request, authorization: Annotated[str | None, Header()] = None
+    ) -> User:
+        authenticator: Authenticator | None = request.app.state.authenticator
+        if authenticator is None:
+            raise HTTPException(status_code=503, detail="Sign-in is not configured")
+        try:
+            return await authenticator.authenticate(bearer_token(authorization))
+        except AuthError as err:
+            # Counted, never logged with the token.
+            logger.warning("auth rejected status=%d reason=%s", err.status, err.detail)
+            headers = {"WWW-Authenticate": "Bearer"} if err.status == 401 else None
+            raise HTTPException(err.status, detail=err.detail, headers=headers) from err
+
     @app.get("/health")
     def health(prompt: Annotated[Prompt, Depends(get_prompt)]) -> HealthOut:
         return HealthOut(status="ok", prompt_id=prompt.id, prompt_version=prompt.version)
@@ -167,6 +225,7 @@ def create_app(
     @app.post("/ask")
     async def ask(
         body: AskIn,
+        user: Annotated[User, Depends(current_user)],
         llm: Annotated[ChatClient, Depends(get_client)],
         prompt: Annotated[Prompt, Depends(get_prompt)],
         cfg: Annotated[Settings, Depends(get_settings)],
@@ -194,8 +253,9 @@ def create_app(
         # One structured line per call (OpenTelemetry GenAI traces replace this in Week 9).
         # The question and answer are NOT logged: they may contain personal data.
         logger.info(
-            "llm_call route=%s reason=%r guard=%s prompt=%s v%d model=%s in=%d out=%d "
+            "llm_call user=%s route=%s reason=%r guard=%s prompt=%s v%d model=%s in=%d out=%d "
             "cost_usd=%.6f latency_ms=%d",
+            user.oid,
             decision.route,
             decision.reason,
             result.guard,
@@ -225,15 +285,25 @@ def create_app(
     async def knowledge_ask(
         body: AskIn,
         request: Request,
+        user: Annotated[User, Depends(current_user)],
         llm: Annotated[ChatClient, Depends(get_client)],
         cfg: Annotated[Settings, Depends(get_settings)],
     ) -> KnowledgeAskOut:
         retriever: Retriever | None = request.app.state.retriever
         prompt: Prompt = request.app.state.grounded_prompt
-        if retriever is None:
+        search_tokens: SearchTokenProvider | None = request.app.state.search_tokens
+        if retriever is None or search_tokens is None:
             raise HTTPException(status_code=503, detail="Document search is not configured")
         try:
-            sources = await retriever.retrieve(body.question)
+            # Fail closed: if the exchange fails we answer 503, never search without the user.
+            user_token = await search_tokens.token_for(user)
+        except SearchTokenError as err:
+            logger.warning("search token exchange failed user=%s: %s", user.oid, err)
+            raise HTTPException(
+                status_code=503, detail="Could not check your document access, try again shortly"
+            ) from err
+        try:
+            sources = await retriever.retrieve(body.question, user_token)
             result = await answer_question(
                 llm,
                 prompt,
@@ -256,8 +326,9 @@ def create_app(
         cost = cost_usd(result.input_tokens, result.output_tokens, cfg)
         # Chunk ids are safe to log and let us audit which documents shaped an answer.
         logger.info(
-            "llm_call endpoint=knowledge_ask guard=%s prompt=%s v%d model=%s in=%d out=%d "
-            "cost_usd=%.6f latency_ms=%d retrieved=%s cited=%s",
+            "llm_call endpoint=knowledge_ask user=%s guard=%s prompt=%s v%d model=%s in=%d "
+            "out=%d cost_usd=%.6f latency_ms=%d retrieved=%s cited=%s",
+            user.oid,
             result.guard,
             prompt.id,
             prompt.version,
@@ -294,6 +365,7 @@ def create_app(
     @app.post("/triage")
     async def triage(
         body: TriageIn,
+        user: Annotated[User, Depends(current_user)],
         llm: Annotated[ChatClient, Depends(get_client)],
         prompt: Annotated[Prompt, Depends(get_triage_prompt)],
         cfg: Annotated[Settings, Depends(get_settings)],
@@ -313,8 +385,9 @@ def create_app(
         cost = cost_usd(result.input_tokens, result.output_tokens, cfg)
         # Labels are safe to log (fixed lists); the email and summary are not.
         logger.info(
-            "llm_call prompt=%s v%d model=%s in=%d out=%d cost_usd=%.6f latency_ms=%d "
-            "category=%s urgency=%s needs_human=%s",
+            "llm_call endpoint=triage user=%s prompt=%s v%d model=%s in=%d out=%d cost_usd=%.6f "
+            "latency_ms=%d category=%s urgency=%s needs_human=%s",
+            user.oid,
             prompt.id,
             prompt.version,
             result.model,

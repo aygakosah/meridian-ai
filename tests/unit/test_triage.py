@@ -10,6 +10,7 @@ from services.knowledge.llm import ChatResult, ModelOutputError, ModelUnavailabl
 from services.knowledge.settings import Settings
 from services.knowledge.triage import TEAM_BY_CATEGORY, route, verify_order_id, wrap_email
 from services.knowledge.triage_schema import Category, TicketTriage
+from tests.unit.auth_fakes import AUTH, AcceptTestToken
 
 SETTINGS = Settings(azure_endpoint="https://example.invalid")
 
@@ -48,7 +49,9 @@ class FakeTriageClient:
 
 
 def make_client(fake: FakeTriageClient) -> TestClient:
-    return TestClient(create_app(client=fake, settings=SETTINGS))
+    return TestClient(
+        create_app(client=fake, settings=SETTINGS, authenticator=AcceptTestToken()), headers=AUTH
+    )
 
 
 def test_triage_returns_classification_and_team() -> None:
