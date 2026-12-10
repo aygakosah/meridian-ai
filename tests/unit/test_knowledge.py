@@ -14,6 +14,7 @@ from services.knowledge.llm import (
 )
 from services.knowledge.prompts import PromptError, load_prompt
 from services.knowledge.settings import Settings
+from tests.unit.auth_fakes import AUTH, AcceptTestToken
 
 SETTINGS = Settings(azure_endpoint="https://example.invalid")
 
@@ -49,7 +50,9 @@ class FakeChatClient:
 
 
 def make_client(fake: FakeChatClient) -> TestClient:
-    return TestClient(create_app(client=fake, settings=SETTINGS))
+    return TestClient(
+        create_app(client=fake, settings=SETTINGS, authenticator=AcceptTestToken()), headers=AUTH
+    )
 
 
 # --- prompt loading ---------------------------------------------------------------
@@ -160,7 +163,9 @@ ROUTER_ON = Settings(azure_endpoint="https://example.invalid", router_enabled=Tr
 def test_router_on_sends_hard_question_to_strong(caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level(logging.INFO, logger="knowledge")
     fake = FakeChatClient()
-    with TestClient(create_app(client=fake, settings=ROUTER_ON)) as client:
+    with TestClient(
+        create_app(client=fake, settings=ROUTER_ON, authenticator=AcceptTestToken()), headers=AUTH
+    ) as client:
         body = client.post("/ask", json={"question": HARD_QUESTION}).json()
 
     assert fake.deployments == ["gpt-4o"]
@@ -173,7 +178,9 @@ def test_router_on_sends_hard_question_to_strong(caplog: pytest.LogCaptureFixtur
 
 def test_router_on_sends_easy_question_to_small() -> None:
     fake = FakeChatClient()
-    with TestClient(create_app(client=fake, settings=ROUTER_ON)) as client:
+    with TestClient(
+        create_app(client=fake, settings=ROUTER_ON, authenticator=AcceptTestToken()), headers=AUTH
+    ) as client:
         client.post("/ask", json={"question": "What does OTIF mean?"})
     assert fake.deployments == ["gpt-4.1-mini"]
 

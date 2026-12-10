@@ -7,15 +7,17 @@ One index per chunking strategy (Free tier allows 3), so the retrieval eval can 
 them on the same questions:  meridian-docs-fixed  and  meridian-docs-heading.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any, Literal
 
 from azure.search.documents.indexes.models import (
     HnswAlgorithmConfiguration,
+    PermissionFilter,
     SearchableField,
     SearchField,
     SearchFieldDataType,
     SearchIndex,
+    SearchIndexPermissionFilterOption,
     SimpleField,
     VectorSearch,
     VectorSearchProfile,
@@ -57,11 +59,21 @@ def build_index(name: str, dimensions: int) -> SearchIndex:
                 type=SearchFieldDataType.Collection(SearchFieldDataType.String),
                 filterable=True,
             ),
+            # Week 5 (ADR-003): Entra group ids allowed to read the chunk. AI Search itself trims
+            # results to the querying user's groups. ["all"] = everyone; [] = nobody.
+            SearchField(
+                name="group_ids",
+                type=SearchFieldDataType.Collection(SearchFieldDataType.String),
+                filterable=True,
+                retrievable=False,  # no need to show callers who else may read a document
+                permission_filter=PermissionFilter.GROUP_IDS,
+            ),
             SimpleField(name="version", type=SearchFieldDataType.Int32, filterable=True),
             SimpleField(name="effective_date", type=SearchFieldDataType.String, filterable=True),
             SimpleField(name="source_file", type=SearchFieldDataType.String),
             SimpleField(name="chunk_index", type=SearchFieldDataType.Int32, sortable=True),
         ],
+        permission_filter_option=SearchIndexPermissionFilterOption.ENABLED,
         vector_search=VectorSearch(
             algorithms=[HnswAlgorithmConfiguration(name="hnsw")],
             profiles=[
@@ -83,12 +95,32 @@ def embedding_text(title: str, chunk: Chunk) -> str:
     return f"{header}\n\n{chunk.text}"
 
 
+def allowed_groups(audience: Sequence[str], group_ids: Mapping[str, str]) -> list[str]:
+    """Audience labels from the manifest -> values for the group_ids permission field.
+
+    An unknown label stops ingestion: silently dropping it would hide a document from the
+    people who need it, and guessing could show it to people who must not see it.
+    """
+    if "all" in audience:
+        if len(audience) > 1:
+            raise ValueError(f"'all' cannot be combined with other audiences: {list(audience)}")
+        return ["all"]
+    missing = [a for a in audience if a not in group_ids]
+    if missing or not audience:
+        raise ValueError(f"no Entra group configured for audience {missing or '(empty)'}")
+    return [group_ids[a] for a in audience]
+
+
 def to_search_documents(
-    meta: dict[str, Any], chunks: Sequence[Chunk], vectors: Sequence[Sequence[float]]
+    meta: dict[str, Any],
+    chunks: Sequence[Chunk],
+    vectors: Sequence[Sequence[float]],
+    group_ids: Mapping[str, str],
 ) -> list[dict[str, Any]]:
     """One search document per chunk. Keys are stable, so re-ingesting overwrites."""
     if len(chunks) != len(vectors):
         raise ValueError(f"{len(chunks)} chunks but {len(vectors)} vectors")
+    allowed = allowed_groups(meta["audience"], group_ids)
     return [
         {
             "id": f"{meta['id']}-v{meta['version']}-{chunk.index}",
@@ -99,6 +131,7 @@ def to_search_documents(
             "content_vector": list(vector),
             "status": meta["status"],
             "audience": list(meta["audience"]),
+            "group_ids": allowed,
             "version": meta["version"],
             "effective_date": meta["effective_date"],
             "source_file": meta["file"],

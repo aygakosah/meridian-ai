@@ -2,6 +2,9 @@
 
 Freshness is a search filter here, in code: the retrieval eval showed a superseded policy
 outranking the current one in 3-4 of 23 questions when the filter was off.
+
+Permissions are NOT a filter in our code (ADR-003): AI Search trims results to the groups of the
+user whose Search token we pass. No token = only documents marked ["all"] (fails closed).
 """
 
 from dataclasses import dataclass
@@ -17,11 +20,7 @@ from services.knowledge.llm import TOKEN_SCOPE, ModelUnavailableError
 from services.knowledge.settings import Settings
 
 CURRENT_ONLY = "status eq 'current'"
-# Interim containment (2026-12-08) until Week 5 permission trimming: the endpoint has no user
-# identity yet and is public, so restricted documents (e.g. the Northwind contract, audience
-# procurement + finance) are never retrieved. Default deny: only documents for everyone.
-EVERYONE_ONLY = "audience/any(a: a eq 'all')"
-RETRIEVAL_FILTER = f"{CURRENT_ONLY} and {EVERYONE_ONLY}"
+RETRIEVAL_FILTER = CURRENT_ONLY
 _FIELDS = ["id", "doc_id", "title", "heading_path", "content", "effective_date", "source_file"]
 
 
@@ -62,7 +61,7 @@ def to_sources(results: list[dict[str, Any]]) -> list[Source]:
 
 
 class Retriever(Protocol):
-    async def retrieve(self, question: str) -> list[Source]: ...
+    async def retrieve(self, question: str, user_token: str | None = None) -> list[Source]: ...
 
 
 class SearchRetriever:
@@ -83,7 +82,8 @@ class SearchRetriever:
         )
         self._settings = settings
 
-    async def retrieve(self, question: str) -> list[Source]:
+    async def retrieve(self, question: str, user_token: str | None = None) -> list[Source]:
+        """user_token: the user's token for Search (OBO). None = public documents only."""
         try:
             response = await self._embedder.embeddings.create(
                 model=self._settings.embedding_deployment,
@@ -104,6 +104,8 @@ class SearchRetriever:
                 filter=RETRIEVAL_FILTER,
                 top=self._settings.top_k,
                 select=_FIELDS,
+                # Never set enable_elevated_read: it bypasses permissions (ADR-003, test C).
+                query_source_authorization=user_token,
             )
             return to_sources([dict(r) async for r in results])
         except AzureError as err:

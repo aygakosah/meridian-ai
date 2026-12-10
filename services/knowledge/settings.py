@@ -3,7 +3,7 @@
 No secrets live here: authentication is Entra ID, so the endpoint is the only address needed.
 """
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -35,6 +35,17 @@ class Settings(BaseSettings):
     top_k: int = 5  # heading index: recall@5 = 100% on the retrieval eval (2026-12-06)
     grounded_prompt_id: str = "knowledge-grounded.system"
     grounded_prompt_version: int = 3  # v3: fixes ret-023 (neighbouring-situation answer)
+
+    # Sign-in (Week 5, infra/envs/dev/auth.tf). Unset = protected endpoints answer 503: they
+    # never fall back to "no sign-in".
+    auth_tenant_id: str | None = None
+    auth_client_id: str | None = None  # the knowledge API app registration
+    auth_scope: str = "Knowledge.Ask"
+    # The Container App's user-assigned identity; also read by DefaultAzureCredential.
+    managed_identity_client_id: str | None = Field(default=None, validation_alias="AZURE_CLIENT_ID")
+    # Ingestion only: audience label -> Entra group id, e.g. KA_GROUP_IDS from
+    # `terraform output -json group_ids`. "all" needs no mapping.
+    group_ids: dict[str, str] = {}
 
     # LOCAL DOCKER ONLY. A container can't reuse your Windows `az login`, so you may pass a
     # short-lived Entra access token (expires in ~1 hour). Never set this in Azure: there the

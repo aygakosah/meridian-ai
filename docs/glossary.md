@@ -53,3 +53,12 @@
 | Hybrid search | Running keyword (BM25) and vector search together and merging the rankings (AI Search uses Reciprocal Rank Fusion). Keywords catch exact terms like "SO-104233"; vectors catch paraphrases like "send back" for "return". |
 | Contextual chunk header | The document title and heading path put in front of a chunk's text before embedding, so a short chunk ("Not returnable") still carries its topic. |
 | Search filter | A condition applied by the search service (e.g. `status eq 'current'`) before ranking. Code enforces it, so it can't be talked around the way a prompt instruction can. |
+| Security trimming | Returning only the documents the signed-in user may read. Done at retrieval, so the model never sees forbidden text. |
+| Access token (JWT) | A signed set of claims Entra ID issues to a caller: header, claims and signature, base64-encoded. Claims are only trustworthy after the signature is checked. |
+| `aud` (audience) | The token claim saying which API the token is for. Our API rejects tokens whose `aud` isn't its own client id. |
+| `scp` (scope) | The token claim listing what the user allowed the app to do for them (here `Knowledge.Ask`). App-only tokens have `roles` instead. |
+| Signing keys (JWKS) | Entra's published public keys. Our code checks each token's signature with them; only Entra holds the matching private keys. |
+| On-behalf-of (OBO) flow | A middle-tier API swaps a user's token for one to call another API as the same user (here: our API → AI Search). Works only for user tokens. |
+| Federated identity credential | Lets an app registration prove its identity with a token from something it trusts (here, our managed identity) instead of a stored secret. |
+| Fail closed | When a check can't be completed, deny rather than allow. E.g. OBO fails → 503, never search without the user. |
+| Elevated read | An AI Search header that bypasses document permissions, for debugging. Needs *Search Index Data Contributor*; our app has *Reader* only. |

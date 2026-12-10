@@ -7,6 +7,12 @@ no_answer cases are skipped here (they're for the answer eval: does the model sa
 Runs each strategy twice: with the production filter (status eq 'current') and without, to
 measure how often a superseded chunk would outrank the right one.
 
+Permissions (Week 5, ADR-003): the indexes trim results to the querying user's Entra groups.
+  - default: no user token, like a caller who isn't allowed restricted documents. Restricted
+    cases are NOT scored for recall; instead any restricted chunk returned is a LEAK (must be 0).
+  - --as-me: sends YOUR token for Search, so you see what your groups allow. If you are in
+    sg-meridian-procurement, restricted cases are scored for recall like the others.
+
     uv run python -m evals.run_retrieval   # az login, KA_AZURE_ENDPOINT, KA_SEARCH_ENDPOINT
 Cost: ~25 embeddings, a fraction of a penny. Search on the Free tier: £0.
 """
@@ -17,7 +23,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from azure.identity import DefaultAzureCredential, get_bearer_token_provider
+from azure.identity import AzureCliCredential, DefaultAzureCredential, get_bearer_token_provider
 from azure.search.documents import SearchClient
 from azure.search.documents.models import VectorizedQuery
 from openai import OpenAI
@@ -51,13 +57,23 @@ def recall(ranks: list[int | None], k: int) -> float:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--golden", default="evals/golden/retrieval.v1.jsonl")
+    parser.add_argument("--as-me", action="store_true", help="query with your own Search token")
     args = parser.parse_args()
 
     settings = Settings()  # type: ignore[call-arg]
     if not settings.search_endpoint:
         raise SystemExit("Set KA_SEARCH_ENDPOINT (terraform output search_endpoint)")
     lines = Path(args.golden).read_text(encoding="utf-8").splitlines()
-    cases = [c for c in map(json.loads, filter(str.strip, lines)) if c["doc_id"]]
+    all_cases = [c for c in map(json.loads, filter(str.strip, lines)) if c["doc_id"]]
+    user_token = (
+        AzureCliCredential().get_token("https://search.azure.com/.default").token
+        if args.as_me
+        else None
+    )
+    # Without a user token, restricted documents must be invisible: check for leaks instead.
+    scored = all_cases if args.as_me else [c for c in all_cases if c["type"] != "restricted"]
+    leak_checks = [] if args.as_me else [c for c in all_cases if c["type"] == "restricted"]
+    cases = scored + leak_checks
 
     credential = DefaultAzureCredential()
     embedder = OpenAI(
@@ -72,7 +88,11 @@ def main() -> int:
     vectors = [d.embedding for d in response.data]
 
     report: dict[str, Any] = {}
-    print(f"{len(cases)} answerable cases; hybrid search (BM25 + vector), top {max(KS)}")
+    who = "your token (--as-me)" if args.as_me else "no user token"
+    print(
+        f"{len(scored)} answerable cases scored, {len(leak_checks)} leak checks; "
+        f"hybrid search, top {max(KS)}; permissions: {who}"
+    )
     print(
         f"  {'index':<9} {'filter':<8} "
         + " ".join(f"{'R@' + str(k):>5}" for k in KS)
@@ -83,6 +103,7 @@ def main() -> int:
             for label, flt in (("current", CURRENT_ONLY), ("none", None)):
                 ranks: list[int | None] = []
                 stale: list[str] = []
+                leaks: list[str] = []
                 rows = []
                 for case, vector in zip(cases, vectors, strict=True):
                     query = VectorizedQuery(
@@ -95,8 +116,13 @@ def main() -> int:
                             filter=flt,
                             top=max(KS),
                             select=["id", "doc_id", "content", "status"],
+                            query_source_authorization=user_token,
                         )
                     )
+                    if case in leak_checks:
+                        if any(r["doc_id"] == case["doc_id"] for r in results):
+                            leaks.append(case["id"])
+                        continue
                     rank = hit_rank(case, results)
                     ranks.append(rank)
                     if stale_above_hit(results, rank):
@@ -110,11 +136,16 @@ def main() -> int:
                         }
                     )
                 scores = {f"recall@{k}": recall(ranks, k) for k in KS}
-                report[f"{strategy}/{label}"] = scores | {"stale_above_hit": stale, "cases": rows}
+                report[f"{strategy}/{label}"] = scores | {
+                    "stale_above_hit": stale,
+                    "restricted_leaks": leaks,
+                    "cases": rows,
+                }
                 print(
                     f"  {strategy:<9} {label:<8} "
                     + " ".join(f"{scores[f'recall@{k}']:5.0%}" for k in KS)
                     + f"  {len(stale)} {stale or ''}"
+                    + (f"  LEAKS: {leaks}" if leaks else "")
                 )
                 if label == "current":
                     misses = [f"{r['id']}[{r['type']}]" for r in rows if r["rank"] != 1]
@@ -123,6 +154,12 @@ def main() -> int:
     out = Path("evals/reports") / "retrieval-latest.json"
     out.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(f"\n  report: {out}")
+    leaked = [k for k, v in report.items() if v["restricted_leaks"]]
+    if leaked:
+        print(f"  FAIL: restricted chunks returned without a user token in {leaked}")
+        return 1
+    if leak_checks:
+        print(f"  restricted chunks returned without a user token: 0 ({len(leak_checks)} checks)")
     return 0
 
 

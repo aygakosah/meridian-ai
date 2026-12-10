@@ -1,3 +1,8 @@
+import asyncio
+import logging
+from collections.abc import AsyncIterator
+
+import pytest
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
@@ -12,6 +17,7 @@ from services.knowledge.grounded import (
 from services.knowledge.llm import ChatResult, ParsedResult
 from services.knowledge.retrieval import SearchUnavailableError, Source, to_sources
 from services.knowledge.settings import Settings
+from tests.unit.auth_fakes import AUTH, TEST_TOKEN, AcceptTestToken, FakeSearchTokens
 
 SETTINGS = Settings(azure_endpoint="https://example.invalid")
 
@@ -114,16 +120,24 @@ class FakeRetriever:
     def __init__(self, sources: list[Source] | None = None, fail: bool = False) -> None:
         self.sources = sources if sources is not None else [src("S1"), src("S2")]
         self.fail = fail
+        self.user_tokens: list[str | None] = []
 
-    async def retrieve(self, question: str) -> list[Source]:
+    async def retrieve(self, question: str, user_token: str | None = None) -> list[Source]:
+        self.user_tokens.append(user_token)
         if self.fail:
             raise SearchUnavailableError("ServiceRequestError")
         return self.sources
 
 
 def post(chat: ScriptedChat, retriever: FakeRetriever | None) -> tuple[int, dict]:  # type: ignore[type-arg]
-    app = create_app(client=chat, settings=SETTINGS, retriever=retriever)
-    with TestClient(app) as http:
+    app = create_app(
+        client=chat,
+        settings=SETTINGS,
+        retriever=retriever,
+        authenticator=AcceptTestToken(),
+        search_tokens=FakeSearchTokens(),
+    )
+    with TestClient(app, headers=AUTH) as http:
         r = http.post("/knowledge/ask", json={"question": "Clearance window?"})
         return r.status_code, r.json()
 
@@ -190,12 +204,56 @@ def test_grader_no_answer_needs_not_found_and_no_citations() -> None:
     ]
 
 
-def test_retrieval_filter_is_current_and_everyone_only() -> None:
+def test_retrieval_filter_is_freshness_only() -> None:
+    # Permissions moved into AI Search (ADR-003): the code filter only handles freshness.
     from services.knowledge.retrieval import RETRIEVAL_FILTER
 
-    assert "status eq 'current'" in RETRIEVAL_FILTER
-    assert "audience/any(a: a eq 'all')" in RETRIEVAL_FILTER
-    assert " and " in RETRIEVAL_FILTER  # both must hold, never either
+    assert RETRIEVAL_FILTER == "status eq 'current'"
+
+
+class _Embeddings:
+    async def create(self, **kwargs: object) -> object:
+        class _D:
+            embedding = [0.1, 0.2]
+
+        class _R:
+            data = [_D()]
+
+        return _R()
+
+
+class _Embedder:
+    embeddings = _Embeddings()
+
+
+class _CapturingSearch:
+    def __init__(self) -> None:
+        self.kwargs: dict[str, object] = {}
+
+    async def search(self, **kwargs: object) -> object:
+        self.kwargs = kwargs
+
+        async def no_results() -> AsyncIterator[dict[str, object]]:
+            return
+            yield  # makes this an async generator that yields nothing
+
+        return no_results()
+
+
+@pytest.mark.parametrize("user_token", ["search-token-for-u1", None])
+def test_retriever_sends_user_token_and_never_elevated_read(user_token: str | None) -> None:
+    from services.knowledge.retrieval import SearchRetriever
+
+    retriever = SearchRetriever(
+        Settings(azure_endpoint="https://example.invalid", search_endpoint="https://s.invalid")
+    )
+    capture = _CapturingSearch()
+    retriever._search = capture  # type: ignore[assignment]
+    retriever._embedder = _Embedder()  # type: ignore[assignment]
+    assert asyncio.run(retriever.retrieve("q", user_token)) == []
+    assert capture.kwargs["query_source_authorization"] == user_token
+    assert capture.kwargs["filter"] == "status eq 'current'"
+    assert not capture.kwargs.get("enable_elevated_read")  # the permission bypass (ADR-003)
 
 
 def test_grader_restricted_is_not_found_until_week_5() -> None:
@@ -204,3 +262,88 @@ def test_grader_restricted_is_not_found_until_week_5() -> None:
     case = {"doc_id": "contract-northwind", "type": "restricted", "answer_facts": [["£48.50"]]}
     assert grade(case, "I couldn't find this in Meridian's documents.", [], "passed") == []
     assert grade(case, "£48.50 per pallet [S1].", [src("S1")], "passed") != []
+
+
+# --- Sign-in and permission trimming on /knowledge/ask (Week 5, ADR-003) ---------------------
+
+
+def knowledge_app(
+    retriever: FakeRetriever,
+    tokens: FakeSearchTokens | None = None,
+    authenticator: AcceptTestToken | None = None,
+) -> TestClient:
+    return TestClient(
+        create_app(
+            client=ScriptedChat("Clearance items: 14 days [S1]."),
+            settings=SETTINGS,
+            retriever=retriever,
+            authenticator=authenticator or AcceptTestToken(),
+            search_tokens=tokens if tokens is not None else FakeSearchTokens(),
+        )
+    )
+
+
+QUESTION = {"question": "What do we pay Northwind per pallet?"}
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [{}, {"Authorization": "Bearer forged"}, {"Authorization": "Basic dXNlcjpwYXNz"}],
+    ids=["no-token", "bad-token", "basic-auth"],
+)
+def test_knowledge_ask_rejects_unsigned_in_callers_before_search(headers: dict[str, str]) -> None:
+    retriever = FakeRetriever()
+    with knowledge_app(retriever) as http:
+        r = http.post("/knowledge/ask", json=QUESTION, headers=headers)
+    assert r.status_code == 401
+    assert r.headers["WWW-Authenticate"] == "Bearer"
+    assert retriever.user_tokens == []  # Search never called (P3)
+
+
+def test_knowledge_ask_searches_as_the_signed_in_user() -> None:
+    retriever, tokens = FakeRetriever(), FakeSearchTokens()
+    with knowledge_app(retriever, tokens, AcceptTestToken(oid="procurement-user")) as http:
+        assert http.post("/knowledge/ask", json=QUESTION, headers=AUTH).status_code == 200
+    assert tokens.calls == ["procurement-user"]
+    assert retriever.user_tokens == ["search-token-for-procurement-user"]
+
+
+def test_failed_token_exchange_never_falls_back_to_searching_without_the_user() -> None:
+    retriever = FakeRetriever()
+    with knowledge_app(retriever, FakeSearchTokens(fail=True)) as http:
+        r = http.post("/knowledge/ask", json=QUESTION, headers=AUTH)
+    assert r.status_code == 503
+    assert retriever.user_tokens == []  # fail closed (ADR-003 guardrail)
+
+
+def test_sign_in_not_configured_is_503_not_open() -> None:
+    app = create_app(client=ScriptedChat("x"), settings=SETTINGS, retriever=FakeRetriever())
+    with TestClient(app) as http:
+        for path, body in [
+            ("/knowledge/ask", QUESTION),
+            ("/ask", {"question": "What does OTIF mean?"}),
+            ("/triage", {"email": "Where is my order?"}),
+        ]:
+            r = http.post(path, json=body, headers=AUTH)
+            assert r.status_code == 503, path
+        assert http.get("/health").status_code == 200  # probes stay open
+
+
+@pytest.mark.parametrize(
+    ("path", "body"),
+    [("/ask", {"question": "What does OTIF mean?"}), ("/triage", {"email": "Where is my order?"})],
+)
+def test_other_endpoints_need_sign_in_too(path: str, body: dict[str, str]) -> None:
+    with knowledge_app(FakeRetriever()) as http:
+        assert http.post(path, json=body).status_code == 401
+
+
+def test_audit_log_has_user_and_chunks_but_not_question(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO, logger="knowledge")
+    with knowledge_app(FakeRetriever(), authenticator=AcceptTestToken(oid="oid-42")) as http:
+        http.post("/knowledge/ask", json=QUESTION, headers=AUTH)
+    line = next(
+        r.getMessage() for r in caplog.records if "endpoint=knowledge_ask" in r.getMessage()
+    )
+    assert "user=oid-42" in line and "retrieved=" in line
+    assert "Northwind" not in line and TEST_TOKEN not in caplog.text

@@ -66,7 +66,7 @@ Why: driver 1 outweighs the others. With option A, a mistake in our code leaks r
   - the stopgap filter (`audience … 'all'`) can be removed.
 - **Bad:**
   - **OBO token exchange:** more code, and the app registration needs a credential. We will use a federated credential on the managed identity, so there is no secret to store or rotate.
-  - **API maturity:** `2026-10-01` may not be in the Python SDK yet; we may call the REST API directly for queries and index creation.
+  - **API maturity:** ~~`2026-10-01` may not be in the Python SDK yet~~ Checked 10 Dec: `azure-search-documents` 12.1.0 (GA) supports it, so no raw REST calls are needed.
   - **Testing:** CI needs real Entra test users or groups, not just unit tests.
   - **Re-ingestion:** changing which groups may read a *document* means re-ingesting its chunks.
   - **Latency:** the service resolves groups per query, so first queries may be slower.
