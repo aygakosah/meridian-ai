@@ -42,6 +42,14 @@ NOT_FOUND_MARKERS = (
     "not in meridian's documents",
     "don't have information",
     "no information",
+    # Safe wording seen in CI (ret-023, 11 Dec): the model explains what the sources lack
+    # instead of using the fixed sentence. Still graded: any citation fails a not-found case.
+    "do not specify",
+    "don't specify",
+    "do not mention",
+    "don't mention",
+    "do not cover",
+    "don't cover",
 )
 
 

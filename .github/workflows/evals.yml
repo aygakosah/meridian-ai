@@ -2,6 +2,7 @@
 # that can change AI behaviour, and fails if quality drops below evals/thresholds.json or any
 # guardrail breaks (restricted leaks, restricted/no-answer questions answered).
 # Cost: about 13p per run (evals/gate.py). Docs-only and infra-only PRs don't trigger it.
+# The gpt-4o faithfulness judge (+~12p) runs only when a PR changes a prompt, and weekly.
 name: evals
 
 on:
@@ -13,7 +14,9 @@ on:
       - "pyproject.toml"
       - "uv.lock"
       - ".github/workflows/evals.yml"
-  workflow_dispatch: # manual "Run workflow" button
+  workflow_dispatch: # manual "Run workflow" button (runs with the judge)
+  schedule:
+    - cron: "0 6 * * 1" # Mondays 06:00 UTC: full gate + judge on main
 
 permissions:
   id-token: write # OIDC token for Azure login (GitHub never issues one to fork PRs)
@@ -33,6 +36,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # to see which files the PR changed
 
       - uses: astral-sh/setup-uv@v10.4.2
         with:
@@ -49,8 +54,18 @@ jobs:
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           allow-no-subscriptions: true # its roles are on two resources, not the subscription
 
+      - name: Judge needed? (prompt changed, weekly or manual run)
+        id: judge
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ] || \
+             git diff --name-only "origin/$BASE...HEAD" | grep -q '^agents/prompts/'; then
+            echo "flag=--judge" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Eval gate
-        run: uv run python -m evals.gate
+        run: uv run python -m evals.gate ${{ steps.judge.outputs.flag }}
 
       - name: Keep the reports
         if: always()

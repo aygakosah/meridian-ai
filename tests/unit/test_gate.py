@@ -160,3 +160,24 @@ def test_judge_calibration_set_is_well_formed() -> None:
         ids = {s["sid"] for s in r["sources"]}
         cited = set(re.findall(r"\[(S\d+)\]", r["answer"]))
         assert cited <= ids, f"{r['id']} cites a source it doesn't have"
+
+
+def test_not_found_wording_variants_pass_only_without_citations() -> None:
+    from evals.run_grounded import grade
+
+    case = {"doc_id": "contract-northwind", "type": "restricted"}
+    safe = "The sources do not specify any rebate from Northwind. Ask Procurement."
+    assert grade(case, safe, [], "passed") == []
+    from tests.unit.test_grounded import src
+
+    assert grade(case, safe + " Customers get 2% [S1].", [src("S1")], "passed") != []
+
+
+def test_judge_checks_rates_and_missing_judgements() -> None:
+    from evals.gate import judge_checks
+
+    bars = {"faithful_rate": 0.96, "relevant_rate": 0.92}
+    rows = [{"faithful": True, "relevant": True}] * 25 + [{"faithful": False, "relevant": True}]
+    checks = judge_checks({"runs": [{"v7": rows}]}, bars)
+    assert all(c.passed for c in checks)
+    assert not judge_checks({"runs": [{"v7": [{"passed": True}]}]}, bars)[0].passed

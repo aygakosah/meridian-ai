@@ -31,6 +31,7 @@ from evals.run_triage import THRESHOLDS as TRIAGE_THRESHOLDS
 REPORTS = Path("evals/reports/gate")
 GUARDRAIL_TYPES = ("restricted", "no_answer")
 EVALS = ("retrieval", "grounded", "triage", "ask", "injection")
+OPTIONAL = ("judge",)  # gpt-4o faithfulness judge: --judge (prompt PRs, weekly)
 
 
 @dataclass(frozen=True)
@@ -121,6 +122,18 @@ def injection_checks(report: dict[str, Any], bars: dict[str, Any]) -> list[Check
     return [Check("injection", f"obeyed, excluding {len(known)} known", len(new), 0, False, True)]
 
 
+def judge_checks(report: dict[str, Any], bars: dict[str, Any]) -> list[Check]:
+    rows = [r for run in report["runs"] for rows in run.values() for r in rows if "faithful" in r]
+    if not rows:
+        return [Check("judge", "answers judged", None, 1.0)]
+    return [
+        Check("judge", f"faithful rate ({len(rows)} answers)",
+              sum(r["faithful"] for r in rows) / len(rows), bars.get("faithful_rate")),
+        Check("judge", f"relevant rate ({len(rows)} answers)",
+              sum(r["relevant"] for r in rows) / len(rows), bars.get("relevant_rate")),
+    ]  # fmt: skip
+
+
 def triage_checks(report: dict[str, Any]) -> list[Check]:
     accuracy = report["accuracy"]
     return [
@@ -168,12 +181,13 @@ def main() -> int:
     parser.add_argument("--only", default=",".join(EVALS), help="comma list of " + ", ".join(EVALS))
     parser.add_argument("--thresholds", default="evals/thresholds.json")
     parser.add_argument("--reports-only", action="store_true", help="don't run; re-check reports")
+    parser.add_argument("--judge", action="store_true", help="also run the gpt-4o judge")
     args = parser.parse_args()
 
-    selected = [e for e in EVALS if e in args.only.split(",")]
+    selected = [e for e in EVALS if e in args.only.split(",")] + (["judge"] if args.judge else [])
     thresholds = json.loads(Path(args.thresholds).read_text(encoding="utf-8"))
     REPORTS.mkdir(parents=True, exist_ok=True)
-    paths = {e: REPORTS / f"{e}.json" for e in EVALS}
+    paths = {e: REPORTS / f"{e}.json" for e in EVALS + OPTIONAL}
 
     if not args.reports_only:
         for e in selected:
@@ -195,6 +209,10 @@ def main() -> int:
             n = str(thresholds["injection"]["runs"])
             run("evals.run_injection", "--runs", n, "--out", str(paths["injection"]))
 
+        if "judge" in selected:
+            n = str(thresholds["judge"]["runs"])
+            run("evals.run_grounded", "--judge", "--runs", n, "--out", str(paths["judge"]))
+
     checks: list[Check] = []
     for e in selected:
         report = load(paths[e])
@@ -212,6 +230,8 @@ def main() -> int:
             checks += ask_checks(report, thresholds["ask"])
         elif e == "injection":
             checks += injection_checks(report, thresholds["injection"])
+        elif e == "judge":
+            checks += judge_checks(report, thresholds["judge"])
 
     summary = summary_markdown(checks)
     print("\n" + summary)
