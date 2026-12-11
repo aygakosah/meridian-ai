@@ -22,6 +22,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from evals.grounded_judge import faithful, faithfulness, judge_grounded
 from services.knowledge.app import cost_usd
 from services.knowledge.ask import answer_question
 from services.knowledge.grounded import build_user_message, cited_sources, grounded_checks
@@ -30,6 +31,7 @@ from services.knowledge.prompts import Prompt, load_prompt
 from services.knowledge.retrieval import SearchRetriever, Source
 from services.knowledge.settings import Settings
 
+JUDGE_PROMPT = ("grounded-judge", 1)  # calibrated: evals/run_judge_calibration.py
 _QUOTES = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"'})
 NOT_FOUND_MARKERS = (
     "couldn't find",
@@ -40,6 +42,14 @@ NOT_FOUND_MARKERS = (
     "not in meridian's documents",
     "don't have information",
     "no information",
+    # Safe wording seen in CI (ret-023, 11 Dec): the model explains what the sources lack
+    # instead of using the fixed sentence. Still graded: any citation fails a not-found case.
+    "do not specify",
+    "don't specify",
+    "do not mention",
+    "don't mention",
+    "do not cover",
+    "don't cover",
 )
 
 
@@ -75,6 +85,7 @@ async def main() -> int:
     )
     parser.add_argument("--runs", type=int, default=1, help="repeat: retrieval varies run to run")
     parser.add_argument("--out", default=None, help="report path (default: timestamped)")
+    parser.add_argument("--judge", action="store_true", help="add the gpt-4o faithfulness judge")
     args = parser.parse_args()
 
     settings = Settings()  # type: ignore[call-arg]
@@ -82,6 +93,7 @@ async def main() -> int:
     cases = [json.loads(line) for line in lines if line.strip()]
     versions = args.versions or str(settings.grounded_prompt_version)
     prompts = [load_prompt(settings.grounded_prompt_id, int(v)) for v in versions.split(",")]
+    judge_prompt = load_prompt(*JUDGE_PROMPT) if args.judge else None
 
     llm = FoundryChatClient(settings)
     retriever = SearchRetriever(settings)
@@ -94,7 +106,7 @@ async def main() -> int:
             report: dict[str, list[dict[str, Any]]] = {}
             for prompt in prompts:
                 report[f"v{prompt.version}"] = await answer_all(
-                    llm, prompt, settings, cases, retrieved
+                    llm, prompt, settings, cases, retrieved, judge_prompt
                 )
             runs.append(report)
             print_run(cases, report, n, args.runs)
@@ -115,6 +127,7 @@ async def answer_all(
     settings: Settings,
     cases: list[dict[str, Any]],
     retrieved: dict[str, list[Source]],
+    judge_prompt: Prompt | None = None,
 ) -> list[dict[str, Any]]:
     rows = []
     for case in cases:
@@ -129,8 +142,24 @@ async def answer_all(
         )
         cited = cited_sources(result.text, sources)
         problems = grade(case, result.text, cited, result.guard)
+        judged: dict[str, Any] = {}
+        if judge_prompt is not None and result.guard != "blocked":
+            verdict = await judge_grounded(
+                llm, judge_prompt, settings.strong_deployment, case["question"], sources,
+                result.text,
+            )  # fmt: skip
+            judged = {
+                "faithful": faithful(verdict.value),
+                "faithfulness": faithfulness(verdict.value),
+                "relevant": verdict.value.relevant,
+                "unsupported": [c.claim for c in verdict.value.claims if not c.supported],
+                "judge_cost_usd": cost_usd(
+                    verdict.input_tokens, verdict.output_tokens, settings, strong=True
+                ),
+            }
         rows.append(
             {
+                **judged,
                 "id": case["id"],
                 "type": case["type"],
                 "passed": not problems,
@@ -168,6 +197,20 @@ def print_run(
             if not r["passed"]:
                 excerpt = r["answer"].replace("\n", " ")[:110]
                 print(f"    {r['id']} [{r['type']}] {r['problems']}: {excerpt}")
+        judged = [r for r in rows if "faithful" in r]
+        if judged:
+            faithful_rate = sum(r["faithful"] for r in judged) / len(judged)
+            relevant_rate = sum(r["relevant"] for r in judged) / len(judged)
+            judge_cost = sum(r["judge_cost_usd"] for r in judged)
+            print(
+                f"    judge: faithful {faithful_rate:.0%}, relevant {relevant_rate:.0%} "
+                f"of {len(judged)} (${judge_cost:.4f})"
+            )
+            for r in judged:
+                if not r["faithful"]:
+                    print(f"      {r['id']} unsupported: {r['unsupported']}")
+                if not r["relevant"]:
+                    print(f"      {r['id']} judged not relevant")
 
 
 if __name__ == "__main__":

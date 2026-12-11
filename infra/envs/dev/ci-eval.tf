@@ -44,3 +44,13 @@ output "ci_eval_client_id" {
   description = "Set as the GitHub repo variable AZURE_EVAL_CLIENT_ID (an id, not a secret)."
   value       = azurerm_user_assigned_identity.ci_eval.client_id
 }
+
+# Weekly judged eval and manual runs execute on main (merged code only). Same read-only
+# identity, second trusted subject. Cost: £0.
+resource "azurerm_federated_identity_credential" "ci_eval_main" {
+  name                      = "github-main"
+  user_assigned_identity_id = azurerm_user_assigned_identity.ci_eval.id
+  audience                  = ["api://AzureADTokenExchange"]
+  issuer                    = "https://token.actions.githubusercontent.com"
+  subject                   = "${local.github_subject_prefix}:ref:refs/heads/main"
+}
