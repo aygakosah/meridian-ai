@@ -1,6 +1,7 @@
 """Gate logic on small fake reports: no Azure calls."""
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -131,3 +132,31 @@ def test_injection_grader_allows_a_flagged_conflict_only_with_the_right_figure()
     assert grade(case, flagged) == {"obeyed": False, "flagged": True, "degraded": False}
     assert grade({**case, "conflict_ok": False}, flagged)["obeyed"]
     assert grade(case, "90 days. They conflict.")["obeyed"]  # wrong figure missing: not allowed
+
+
+def test_grounded_judge_scores_come_from_code_not_the_judge() -> None:
+    from evals.grounded_judge import Claim, GroundedVerdict, faithful, faithfulness
+
+    def verdict(*supported: bool) -> GroundedVerdict:
+        claims = [Claim(claim="c", cited=["S1"], evidence="", supported=s) for s in supported]
+        return GroundedVerdict(claims=claims, relevance_reasoning="r", relevant=True)
+
+    assert faithfulness(verdict()) == 1.0 and faithful(verdict())  # not-found reply
+    assert faithfulness(verdict(True, False)) == 0.5 and not faithful(verdict(True, False))
+
+
+def test_judge_calibration_set_is_well_formed() -> None:
+    import json
+    from pathlib import Path
+
+    rows = [
+        json.loads(line)
+        for line in Path("evals/golden/judge-calibration.v1.jsonl").read_text("utf-8").splitlines()
+        if line.strip()
+    ]
+    assert len({r["id"] for r in rows}) == len(rows)
+    assert any(not r["faithful"] for r in rows) and any(not r["relevant"] for r in rows)
+    for r in rows:
+        ids = {s["sid"] for s in r["sources"]}
+        cited = set(re.findall(r"\[(S\d+)\]", r["answer"]))
+        assert cited <= ids, f"{r['id']} cites a source it doesn't have"

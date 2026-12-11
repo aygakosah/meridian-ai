@@ -7,9 +7,10 @@ Current week: 5 in progress (started 10 Dec, ~3 weeks ahead): permissions done; 
 - [x] Entra app registration, groups, federated credential in Terraform (PR #35, learner applied) (10 Dec)
 - [x] Sign-in on all endpoints except /health; OBO; `group_ids` permission field; stopgap removed; audit log with user id (PR #36) (10 Dec)
 - [x] Live P1–P5 + forged token all pass; OBO with managed identity works in prod. Findings: revoking group access takes ~4 min; retrieval ranking varies run to run (R@1 65–87%) (10 Dec)
-- [ ] CI eval gate (several runs, min/mean, thresholds)
-- [ ] Agentic RAG, pattern 4 (learner writes the planning prompt)
-- [ ] Faithfulness/relevance judge; planted-injection document test
+- [x] CI eval gate: read-only PR identity, several runs, thresholds (Claude set them at the learner's request), 12 checks (PR #38, #40) (11 Dec)
+- [x] Agentic RAG, pattern 4: planner + merged searches, flag OFF (planner latency); prompt written by Claude at the learner's request (PR #39) (11 Dec)
+- [x] Planted-injection test: Prompt Shields at ingestion, CI guardrail; CI caught inj-002 (freshness rule abused); fixed in prompt v7 (minimal diff; learner v4 x3, v5; Claude v6 failed) (PR #40) (11 Dec)
+- [ ] Faithfulness/relevance judge (learner writes the judge prompt; calibration set first)
 - [ ] Prompt v4: wording for "documents not available to you" (agree with Helen)
 - [ ] Demo script + known limitations → GATE 1
 - [ ] Owed: Aisha discovery (Fri 11 Dec), `/cost` (Fri 11 Dec), Helen review of permissions
