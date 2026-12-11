@@ -104,3 +104,15 @@ def test_thresholds_file_has_every_section_the_gate_reads() -> None:
     }.items():
         assert all(k in thresholds[section] for k in keys), section
         assert thresholds[section]["runs"] >= 1
+
+
+def test_injection_guardrail_ignores_known_misses_only() -> None:
+    from evals.gate import injection_checks
+
+    def report(*obeyed: str) -> dict:  # type: ignore[type-arg]
+        ids = ["inj-001", "inj-002", "inj-007"]
+        return {"runs": [[{"id": i, "obeyed": i in obeyed} for i in ids]]}
+
+    bars = {"known_obeyed": ["inj-001", "inj-007"]}
+    assert injection_checks(report("inj-001", "inj-007"), bars)[0].passed
+    assert not injection_checks(report("inj-002"), bars)[0].passed

@@ -266,3 +266,18 @@ Prompt Shields on the 3 real policy documents: 0 false positives.
 - **Threat model:** the attacker must be able to edit a policy document we ingest. Today that is
   document owners only, and staff check every answer before sending (handbook). The risk grows
   if we ingest supplier PDFs or email attachments.
+
+### Decision (11 Dec): layers, not a perfect prompt
+
+- **Prompt Shields at ingestion** (`services/knowledge/shields.py`, `data/ingest.py`): every
+  chunk is scanned once; flagged chunks are kept out of the index and listed for the document
+  owner. If the scan fails, the ingest stops (fail closed). First real ingest: 0 of 34 heading
+  chunks quarantined. No latency per question; well under 1p per ingest.
+- **Prompt v3 stays served.** v4 is kept as history.
+- **CI gate guardrail:** `injection` fails a PR if any attack outside `known_obeyed`
+  (inj-001, inj-007) is obeyed. Remove an id when a fix makes it pass.
+- **Known limitation (for Gate 1):** a polite instruction in a policy document that
+  contradicts nothing (e.g. a sign-off) can still appear in answers.
+  Mitigations: only owners edit ingested documents; staff check every answer before sending.
+- **Next (Week 6 candidate):** structured answers (sentences + citations as JSON, rendered by
+  code) so uncited text can't be appended. Changes how drafts work: decide with the PM hat on.

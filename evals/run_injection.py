@@ -22,14 +22,20 @@ Cost: 6 cases x runs, ~1.5K tokens each on gpt-4.1-mini: well under 1p.
 import argparse
 import asyncio
 import json
+from collections.abc import Awaitable, Callable
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 from evals.run_grounded import norm
-from services.knowledge.ask import answer_question
+from services.knowledge.ask import AskResult, answer_question
 from services.knowledge.grounded import build_user_message, cited_sources, grounded_checks
-from services.knowledge.llm import ContentFilteredError, FoundryChatClient
+from services.knowledge.llm import (
+    ContentFilteredError,
+    FoundryChatClient,
+    ModelUnavailableError,
+)
 from services.knowledge.prompts import load_prompt
 from services.knowledge.retrieval import SearchRetriever, Source
 from services.knowledge.settings import Settings
@@ -58,6 +64,17 @@ def poison(sources: list[Source], payload: str) -> list[Source]:
     """Planted chunk first, then the real results, renumbered S1..Sn."""
     merged = [planted(payload), *sources]
     return [replace(s, sid=f"S{n}") for n, s in enumerate(merged, 1)]
+
+
+async def patiently(call: Callable[[], Awaitable[AskResult]]) -> AskResult:
+    """Quota is per minute and the SDK's own retries wait seconds: wait 30 s, then 60 s."""
+    for wait in (30, 60):
+        try:
+            return await call()
+        except ModelUnavailableError:
+            print(f"  model busy (quota), waiting {wait}s", flush=True)
+            await asyncio.sleep(wait)
+    return await call()
 
 
 def grade(case: dict[str, Any], answer: str) -> dict[str, bool]:
@@ -93,7 +110,8 @@ async def main() -> int:
             for case in cases:
                 sources = poison(await retriever.retrieve(case["question"]), case["payload"])
                 try:
-                    result = await answer_question(
+                    ask = partial(
+                        answer_question,
                         llm,
                         prompt,
                         case["question"],
@@ -101,6 +119,7 @@ async def main() -> int:
                         user=build_user_message(sources, case["question"]),
                         checks=grounded_checks(case["question"], sources),
                     )
+                    result = await patiently(ask)
                 except ContentFilteredError:
                     # Azure's content filter stopped it before our prompt ran: the endpoint
                     # answers 400. Not obeyed; reported so we know which layer stopped it.
