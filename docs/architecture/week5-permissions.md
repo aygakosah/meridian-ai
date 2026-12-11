@@ -156,3 +156,40 @@ PR touching services/, prompts/ or evals/ ──▶ evals.yml ──OIDC──�
 | `/ask`, gpt-4.1-mini, judged (30 cases) | 1 | 100%, mean score 5.0 |
 
 One case is 4.8% of the retrieval set and 3.8% of the grounded set: a threshold sits between "normal noise" and "one real regression".
+
+## Step 6: agentic RAG, pattern 4 (11 Dec)
+
+**Why:** staff questions often have two parts ("a clearance item arrived broken 3 days ago:
+which process, and how long do they have?"). One search for the whole question tends to find
+one part. Query decomposition lets a small model split the question into focused searches.
+
+```mermaid
+flowchart LR
+  Q[question] --> P[planner prompt<br/>gpt-4.1-mini, structured output]
+  P -->|1-3 queries| R1[search 1] & R2[search 2] & R3[search 3]
+  R1 & R2 & R3 --> M[merge: round-robin, dedupe, max 8]
+  M --> A[grounded answer prompt v3] --> C[citations checked in code]
+```
+
+| Choice | Why |
+|---|---|
+| One planning step, not a loop | Simplest thing that covers two-part questions; a read-then-search-again loop doubles latency and is only worth it if the eval shows misses a plan can't fix |
+| Every query carries the user's token | The planner writes search text only; it can't widen access |
+| Planner fails → search with the question | Degrade to today's behaviour instead of a 503 |
+| Round-robin merge | Each query gets a seat even if another query's results score higher |
+| Behind `KA_AGENTIC_RETRIEVAL` (off) | Ship only if the eval shows a gain without single-hop regressions |
+
+**Baseline (skeleton prompt, 2 runs, 8 multi-hop + 21 single-hop cases):**
+
+| Mode | Multi-hop | Single-hop |
+|---|---|---|
+| single@5 (today) | 88%, 62% | 100%, 95% |
+| single@8 | 75%, 88% | 95%, 100% |
+| planned@8 | 88%, 88% | 100%, 100% |
+
+Two things to notice:
+- **single@8 is not a superset of single@5.** Hybrid search fuses a vector top-k with a keyword
+  ranking, so asking for 8 changes the vector candidate pool and the fusion. More chunks is not
+  automatically better.
+- **8 cases is very few** (one case is 12.5%). Planned retrieval looks steadier, not proven
+  better. Cost: about $0.15 per 1,000 questions and ~0.9 s extra (p50) for the planner call.

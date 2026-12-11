@@ -35,6 +35,12 @@ class Settings(BaseSettings):
     top_k: int = 5  # heading index: recall@5 = 100% on the retrieval eval (2026-12-06)
     grounded_prompt_id: str = "knowledge-grounded.system"
     grounded_prompt_version: int = 3  # v3: fixes ret-023 (neighbouring-situation answer)
+    # Agentic RAG (Week 5, pattern 4): plan 1-3 searches per question. Off until the multi-hop
+    # eval shows it helps without hurting single-hop questions (evals/run_multihop.py).
+    agentic_retrieval: bool = False
+    planner_prompt_id: str = "knowledge-planner.system"
+    planner_prompt_version: int = 1
+    agentic_max_sources: int = 8  # merged sources sent to the answer prompt
 
     # Sign-in (Week 5, infra/envs/dev/auth.tf). Unset = protected endpoints answer 503: they
     # never fall back to "no sign-in".
