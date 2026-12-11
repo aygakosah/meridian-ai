@@ -62,3 +62,8 @@
 | Federated identity credential | Lets an app registration prove its identity with a token from something it trusts (here, our managed identity) instead of a stored secret. |
 | Fail closed | When a check can't be completed, deny rather than allow. E.g. OBO fails → 503, never search without the user. |
 | Elevated read | An AI Search header that bypasses document permissions, for debugging. Needs *Search Index Data Contributor*; our app has *Reader* only. |
+- **Faithfulness (groundedness):** every claim in an answer is supported by the sources; here, by the specific source it cites.
+- **Judge calibration:** testing an LLM judge on hand-labelled examples before trusting its scores.
+- **Indirect prompt injection:** instructions planted in content the model reads (documents, emails, web pages) rather than typed by the user.
+- **Prompt Shields:** Azure AI Content Safety API that flags jailbreaks in user prompts and injected instructions in documents.
+- **Query decomposition:** splitting one question into several focused searches (agentic RAG).

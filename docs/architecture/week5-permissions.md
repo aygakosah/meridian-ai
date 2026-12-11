@@ -301,3 +301,23 @@ attacker's tool. That rule became redundant in Week 4 (search filters out supers
 - **The grader now separates adopted from flagged:** an answer that gives the correct figure
   and reports the planted claim as a conflict passes (inj-002, inj-005 only).
 - 3 runs of 0 is weak evidence against a ~1-in-7 failure; the CI gate keeps re-checking it.
+
+## Step 8: faithfulness and relevance judge (11 Dec)
+
+The deterministic grader can't see a real citation on a wrong claim, a citation to the wrong
+source, an invented extra claim, or a correct answer to a different question.
+`evals/grounded_judge.py` has gpt-4o list each claim, quote evidence from **the source it
+cites**, and mark it supported or not; code computes faithfulness. Stricter than Foundry's
+`GroundednessEvaluator`, which checks against the whole context.
+
+**Calibration first** (8 hand-labelled answers, `evals/run_judge_calibration.py`):
+
+| Judge prompt | Faithful agrees | Relevant agrees | Misses |
+|---|---|---|---|
+| first draft | 7/8, 7/8 | 7/8, 6/8 | mixed up relevance with correctness; missed "who gives to whom" (cal-007) |
+| + 2 targeted rules | **8/8, 8/8** | **7/8, 7/8** | cal-007 relevance: arguably the label is wrong |
+
+**Prompt v7 on the 26 grounded questions, judged (2 runs):** faithful 100%, 100%; relevant
+100%, 100%. Judge cost about $0.15 per run.
+
+Not in the CI gate yet: 2 judged runs would roughly triple the gate's cost per PR.
