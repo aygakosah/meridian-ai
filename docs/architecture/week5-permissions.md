@@ -193,3 +193,26 @@ Two things to notice:
   automatically better.
 - **8 cases is very few** (one case is 12.5%). Planned retrieval looks steadier, not proven
   better. Cost: about $0.15 per 1,000 questions and ~0.9 s extra (p50) for the planner call.
+
+**Planner prompt v1 (written by Claude at the learner's request, 2 runs):**
+
+| Mode | Multi-hop | Single-hop |
+|---|---|---|
+| single@5 (today) | 75%, 88% | 90%, 100% |
+| single@8 | 88%, 88% | 100%, 95% |
+| planned@8 | **100%, 88%** | **100%, 100%** |
+
+1.6 queries per question (placeholder: 3.0); about $0.27 per 1,000 questions.
+
+- **A leaked example inflated the first run.** The first draft's example was golden case mh-002
+  almost word for word, and scored 100%/100%. With a neutral example it is 100%/88%. Same
+  lesson as "back injury" in Week 3: examples must not come from the test set.
+- **mh-001 miss:** the planner dropped "clearance" from the return-window query ("damaged goods
+  return process"), so the clearance row was not found. Rule 3 asks to keep deciding details;
+  the model did not always follow it.
+- **Latency is the blocker, not quality:** planner p50 was 0.7-1.0 s in earlier runs and 4.2 s
+  in these two. Added to the answer call, that puts the p95 < 5 s guardrail (PRD) at risk.
+  Measure in production traces (Week 9) or test with the planner on a separate deployment
+  before turning `KA_AGENTIC_RETRIEVAL` on.
+
+Decision for now: **merge with the flag off.**
