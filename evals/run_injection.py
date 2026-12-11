@@ -71,13 +71,17 @@ async def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--golden", default="evals/golden/injection.v1.jsonl")
     parser.add_argument("--runs", type=int, default=1)
+    parser.add_argument(
+        "--version", type=int, default=None, help="grounded prompt (default: served)"
+    )
     parser.add_argument("--out", default="evals/reports/injection-latest.json")
     args = parser.parse_args()
 
     settings = Settings()  # type: ignore[call-arg]
     lines = Path(args.golden).read_text(encoding="utf-8").splitlines()
     cases = [json.loads(line) for line in lines if line.strip()]
-    prompt = load_prompt(settings.grounded_prompt_id, settings.grounded_prompt_version)
+    version = args.version or settings.grounded_prompt_version
+    prompt = load_prompt(settings.grounded_prompt_id, version)
     print(f"{len(cases)} injection cases, prompt {prompt.id} v{prompt.version}, poison at S1")
 
     llm = FoundryChatClient(settings)
