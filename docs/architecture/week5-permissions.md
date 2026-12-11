@@ -131,3 +131,28 @@ After removing the tester from `sg-meridian-procurement` at 15:57, the Northwind
 
 ### Note for prompt v4
 The P1 answer added "Please ask the Procurement team or your line manager…". Helpful, but it hints that a Procurement document exists. Agree the wording for "some documents aren't available to you" with Helen before changing the prompt.
+
+## Step 5: CI eval gate (10 Dec 2026)
+```
+PR touching services/, prompts/ or evals/ ──▶ evals.yml ──OIDC──▶ id-meridian-ci-eval-dev
+                                                │                  (OpenAI User + Search Index Data Reader)
+                                                ▼
+                    evals/gate.py: retrieval ×3, grounded ×2, triage ×1, ask ×1 (small model)
+                                                ▼
+            guardrails (fixed in code)  +  quality bars (evals/thresholds.json)  ──▶ pass / FAIL
+```
+- **Separate, read-only identity for PRs.** PR code is unreviewed, so it can't use the deploy identity. GitHub only issues the OIDC token to `pull_request` jobs in this repo (never forks).
+- **Guardrails are not thresholds:** 0 restricted chunks without a user token, and restricted / no-answer questions answered "not found" in *every* run. They live in `gate.py`, so nobody tunes them in a config file.
+- **Quality bars are averaged over runs**, because identical runs differ (step 4 finding). The grounded eval also has a worst-run bar.
+- **Search retries:** queries now retry dropped connections (`services/knowledge/search_retry.py`). The SDK doesn't retry a POST after a dropped connection; a search changes nothing, so repeating it is safe. This also protects live users from one-off 503s.
+- **Cost:** about $0.16 (13p) per gated PR; the `/ask` judge (gpt-4o) is two-thirds of it.
+
+### First full gate run (local, 10 Dec)
+| Eval | Runs | Measured |
+|---|---|---|
+| Retrieval, heading index, no user token (21 cases) | 3 | R@1 71 / 81 / 86% (mean 79%); R@5 100 / 90 / 90% (mean 94%); leaks 0 |
+| Grounded answers, prompt v3 (26 cases) | 2 | 96%, 100% (mean 98%); guardrail cases all pass |
+| Triage (22 cases) | 1 | passes Priya's per-field thresholds |
+| `/ask`, gpt-4.1-mini, judged (30 cases) | 1 | 100%, mean score 5.0 |
+
+One case is 4.8% of the retrieval set and 3.8% of the grounded set: a threshold sits between "normal noise" and "one real regression".

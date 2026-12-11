@@ -1,0 +1,61 @@
+# CI eval gate (Week 5): runs the offline evals against dev models and search on pull requests
+# that can change AI behaviour, and fails if quality drops below evals/thresholds.json or any
+# guardrail breaks (restricted leaks, restricted/no-answer questions answered).
+# Cost: about 13p per run (evals/gate.py). Docs-only and infra-only PRs don't trigger it.
+name: evals
+
+on:
+  pull_request:
+    paths:
+      - "services/**"
+      - "agents/prompts/**"
+      - "evals/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/evals.yml"
+  workflow_dispatch: # manual "Run workflow" button
+
+permissions:
+  id-token: write # OIDC token for Azure login (GitHub never issues one to fork PRs)
+  contents: read
+
+concurrency:
+  group: evals-${{ github.ref }}
+  cancel-in-progress: true # a new push makes the old run's verdict irrelevant
+
+env:
+  KA_AZURE_ENDPOINT: https://ais-meridian-dev-6600.cognitiveservices.azure.com
+  KA_SEARCH_ENDPOINT: https://srch-meridian-dev-6600.search.windows.net
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Install dependencies (exactly as locked)
+        run: uv sync --locked
+
+      # Read-only identity (infra/envs/dev/ci-eval.tf): call models, query search. Nothing else.
+      - name: Azure login (OIDC, no secret)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_EVAL_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          allow-no-subscriptions: true # its roles are on two resources, not the subscription
+
+      - name: Eval gate
+        run: uv run python -m evals.gate
+
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: eval-reports
+          path: evals/reports/gate/
+          retention-days: 14

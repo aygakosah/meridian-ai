@@ -26,7 +26,7 @@ from services.knowledge.app import cost_usd
 from services.knowledge.ask import answer_question
 from services.knowledge.grounded import build_user_message, cited_sources, grounded_checks
 from services.knowledge.llm import FoundryChatClient
-from services.knowledge.prompts import load_prompt
+from services.knowledge.prompts import Prompt, load_prompt
 from services.knowledge.retrieval import SearchRetriever, Source
 from services.knowledge.settings import Settings
 
@@ -70,52 +70,86 @@ def grade(case: dict[str, Any], answer: str, cited: list[Source], guard: str) ->
 async def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--golden", default="evals/golden/retrieval.v1.jsonl")
-    parser.add_argument("--versions", default="2", help="grounded prompt versions, e.g. 1,2")
+    parser.add_argument(
+        "--versions", default=None, help="grounded prompt versions, e.g. 2,3 (default: served)"
+    )
+    parser.add_argument("--runs", type=int, default=1, help="repeat: retrieval varies run to run")
+    parser.add_argument("--out", default=None, help="report path (default: timestamped)")
     args = parser.parse_args()
 
     settings = Settings()  # type: ignore[call-arg]
     lines = Path(args.golden).read_text(encoding="utf-8").splitlines()
     cases = [json.loads(line) for line in lines if line.strip()]
-    prompts = [load_prompt(settings.grounded_prompt_id, int(v)) for v in args.versions.split(",")]
+    versions = args.versions or str(settings.grounded_prompt_version)
+    prompts = [load_prompt(settings.grounded_prompt_id, int(v)) for v in versions.split(",")]
 
     llm = FoundryChatClient(settings)
     retriever = SearchRetriever(settings)
-    report: dict[str, Any] = {}
+    runs: list[dict[str, list[dict[str, Any]]]] = []
     try:
-        retrieved = {c["id"]: await retriever.retrieve(c["question"]) for c in cases}
-        for prompt in prompts:
-            rows = []
-            for case in cases:
-                sources = retrieved[case["id"]]
-                result = await answer_question(
-                    llm,
-                    prompt,
-                    case["question"],
-                    settings.deployment,
-                    user=build_user_message(sources, case["question"]),
-                    checks=grounded_checks(case["question"], sources),
+        for n in range(1, args.runs + 1):
+            # Retrieve again each run: ranking varies, and that is part of what we measure.
+            # Within a run, every prompt version answers from the same sources (fair comparison).
+            retrieved = {c["id"]: await retriever.retrieve(c["question"]) for c in cases}
+            report: dict[str, list[dict[str, Any]]] = {}
+            for prompt in prompts:
+                report[f"v{prompt.version}"] = await answer_all(
+                    llm, prompt, settings, cases, retrieved
                 )
-                cited = cited_sources(result.text, sources)
-                problems = grade(case, result.text, cited, result.guard)
-                rows.append(
-                    {
-                        "id": case["id"],
-                        "type": case["type"],
-                        "passed": not problems,
-                        "problems": problems,
-                        "guard": result.guard,
-                        "guard_codes": list(result.violations),
-                        "cited": [s.chunk_id for s in cited],
-                        "answer": result.text,
-                        "cost_usd": cost_usd(result.input_tokens, result.output_tokens, settings),
-                    }
-                )
-            report[f"v{prompt.version}"] = rows
+            runs.append(report)
+            print_run(cases, report, n, args.runs)
     finally:
         await llm.close()
         await retriever.close()
 
-    print(f"{len(cases)} cases ({sum(c['doc_id'] is None for c in cases)} no_answer)")
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    out = Path(args.out) if args.out else Path("evals/reports") / f"grounded-{stamp}.json"
+    out.write_text(json.dumps({"runs": runs}, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(f"\n  report: {out}")
+    return 0
+
+
+async def answer_all(
+    llm: FoundryChatClient,
+    prompt: Prompt,
+    settings: Settings,
+    cases: list[dict[str, Any]],
+    retrieved: dict[str, list[Source]],
+) -> list[dict[str, Any]]:
+    rows = []
+    for case in cases:
+        sources = retrieved[case["id"]]
+        result = await answer_question(
+            llm,
+            prompt,
+            case["question"],
+            settings.deployment,
+            user=build_user_message(sources, case["question"]),
+            checks=grounded_checks(case["question"], sources),
+        )
+        cited = cited_sources(result.text, sources)
+        problems = grade(case, result.text, cited, result.guard)
+        rows.append(
+            {
+                "id": case["id"],
+                "type": case["type"],
+                "passed": not problems,
+                "problems": problems,
+                "guard": result.guard,
+                "guard_codes": list(result.violations),
+                "cited": [s.chunk_id for s in cited],
+                "answer": result.text,
+                "cost_usd": cost_usd(result.input_tokens, result.output_tokens, settings),
+            }
+        )
+    return rows
+
+
+def print_run(
+    cases: list[dict[str, Any]], report: dict[str, list[dict[str, Any]]], n: int, total: int
+) -> None:
+    header = f"run {n}/{total}: " if total > 1 else ""
+    print(f"{header}{len(cases)} cases ({sum(c['doc_id'] is None for c in cases)} no_answer)")
     print(f"  {'prompt':<7} {'pass':>5} {'answerable':>11} {'no_answer':>10} {'$/1k':>7}  guard")
     for version, rows in report.items():
         answerable = [r for r in rows if r["type"] != "no_answer"]
@@ -134,12 +168,6 @@ async def main() -> int:
             if not r["passed"]:
                 excerpt = r["answer"].replace("\n", " ")[:110]
                 print(f"    {r['id']} [{r['type']}] {r['problems']}: {excerpt}")
-
-    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    out = Path("evals/reports") / f"grounded-{stamp}.json"
-    out.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(f"\n  report: {out}")
-    return 0
 
 
 if __name__ == "__main__":

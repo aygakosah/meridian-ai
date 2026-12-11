@@ -1,0 +1,106 @@
+"""Gate logic on small fake reports: no Azure calls."""
+
+import json
+from pathlib import Path
+from typing import Any
+
+from evals.gate import (
+    Check,
+    ask_checks,
+    grounded_checks,
+    retrieval_checks,
+    summary_markdown,
+    triage_checks,
+)
+
+
+def retrieval_report(r1: list[float], r5: list[float], leaks: int = 0) -> dict[str, Any]:
+    return {
+        "runs": [
+            {
+                "heading/current": {
+                    "recall@1": a,
+                    "recall@5": b,
+                    "restricted_leaks": ["ret-022"] * leaks if i == 0 else [],
+                }
+            }
+            for i, (a, b) in enumerate(zip(r1, r5, strict=True))
+        ]
+    }
+
+
+def test_retrieval_uses_the_mean_of_runs() -> None:
+    checks = retrieval_checks(
+        retrieval_report([0.65, 0.87, 0.78], [0.96, 1.0, 0.96]),
+        {"recall_at_1_mean": 0.75, "recall_at_5_mean": 0.95},
+    )
+    assert all(c.passed for c in checks)  # one bad run (65%) doesn't fail the gate alone
+
+
+def test_any_restricted_leak_fails_whatever_the_quality() -> None:
+    checks = retrieval_checks(
+        retrieval_report([1.0], [1.0], leaks=1), {"recall_at_1_mean": 0, "recall_at_5_mean": 0}
+    )
+    leak = next(c for c in checks if c.guardrail)
+    assert not leak.passed and leak.value == 1
+
+
+def test_unset_threshold_fails_loudly() -> None:
+    checks = retrieval_checks(retrieval_report([1.0], [1.0]), {"recall_at_1_mean": None})
+    assert [c.passed for c in checks if not c.guardrail] == [False, False]
+    assert "**not set**" in summary_markdown(checks)
+
+
+def rows(passed: dict[str, bool]) -> list[dict[str, Any]]:
+    types = {"a": "paraphrase", "r": "restricted", "n": "no_answer"}
+    return [{"id": k, "type": types[k[0]], "passed": v} for k, v in passed.items()]
+
+
+def test_grounded_guardrail_cases_must_pass_every_run() -> None:
+    report = {
+        "runs": [
+            {"v3": rows({"a1": True, "r1": True, "n1": True})},
+            {"v3": rows({"a1": True, "r1": False, "n1": True})},  # one restricted slip
+        ]
+    }
+    checks = grounded_checks(report, "v3", {"pass_rate_mean": 0.5, "pass_rate_worst_run": 0.5})
+    guard = next(c for c in checks if c.guardrail)
+    assert not guard.passed and guard.value == 1
+    assert all(c.passed for c in checks if not c.guardrail)
+
+
+def test_grounded_worst_run_bar_catches_one_bad_run() -> None:
+    report = {
+        "runs": [
+            {"v3": rows({"a1": True, "a2": True, "n1": True})},
+            {"v3": rows({"a1": False, "a2": False, "n1": True})},
+        ]
+    }
+    checks = grounded_checks(report, "v3", {"pass_rate_mean": 0.6, "pass_rate_worst_run": 0.5})
+    results = {c.name.split(" (")[0]: c.passed for c in checks}
+    assert results["pass rate mean of 2"] is True  # (1.0 + 0.33) / 2 = 0.67
+    assert results["pass rate worst run"] is False  # 0.33 < 0.5
+
+
+def test_ask_and_triage_checks() -> None:
+    ask = ask_checks({"tables": [{"small": {"pass_rate": 0.97}}]}, {"pass_rate_mean": 0.9})
+    assert ask[0].passed
+    triage = triage_checks(
+        {"accuracy": {"category": 1.0, "urgency": 0.5, "order_id": 1.0, "needs_human": 1.0}}
+    )
+    assert [c.name for c in triage if not c.passed] == ["urgency accuracy"]
+
+
+def test_missing_value_never_passes() -> None:
+    assert not Check("x", "y", None, 0.5).passed
+
+
+def test_thresholds_file_has_every_section_the_gate_reads() -> None:
+    thresholds = json.loads(Path("evals/thresholds.json").read_text(encoding="utf-8"))
+    for section, keys in {
+        "retrieval": ["runs", "recall_at_1_mean", "recall_at_5_mean"],
+        "grounded": ["runs", "pass_rate_mean", "pass_rate_worst_run"],
+        "ask": ["runs", "pass_rate_mean"],
+    }.items():
+        assert all(k in thresholds[section] for k in keys), section
+        assert thresholds[section]["runs"] >= 1
