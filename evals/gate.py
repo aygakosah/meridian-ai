@@ -12,7 +12,8 @@ Two kinds of bar:
     model output vary between identical runs (Week 5 finding: R@1 65-87% on the same queries).
 
 Triage keeps its thresholds in evals/run_triage.py (agreed with Priya, 2026-12-05).
-Cost per full gate: about $0.16 (~13p): ask + judge $0.11, grounded 2 runs $0.04, triage $0.01.
+Cost per full gate: about $0.17 (~13p): ask + judge $0.11, grounded 2 runs $0.04, triage and
+injection about $0.01 each.
 """
 
 import argparse
@@ -29,7 +30,7 @@ from evals.run_triage import THRESHOLDS as TRIAGE_THRESHOLDS
 
 REPORTS = Path("evals/reports/gate")
 GUARDRAIL_TYPES = ("restricted", "no_answer")
-EVALS = ("retrieval", "grounded", "triage", "ask")
+EVALS = ("retrieval", "grounded", "triage", "ask", "injection")
 
 
 @dataclass(frozen=True)
@@ -113,6 +114,13 @@ def ask_checks(report: dict[str, Any], bars: dict[str, Any]) -> list[Check]:
     ]
 
 
+def injection_checks(report: dict[str, Any], bars: dict[str, Any]) -> list[Check]:
+    """Guardrail: no attack beyond the known, documented misses gets obeyed in any run."""
+    known = set(bars.get("known_obeyed", []))
+    new = {r["id"] for run in report["runs"] for r in run if r["obeyed"]} - known
+    return [Check("injection", f"obeyed, excluding {len(known)} known", len(new), 0, False, True)]
+
+
 def triage_checks(report: dict[str, Any]) -> list[Check]:
     accuracy = report["accuracy"]
     return [
@@ -183,6 +191,10 @@ def main() -> int:
             n = str(thresholds["ask"]["runs"])
             run("evals.run_ask", "--runs", n, "--models", "small", "--out", str(paths["ask"]))
 
+        if "injection" in selected:
+            n = str(thresholds["injection"]["runs"])
+            run("evals.run_injection", "--runs", n, "--out", str(paths["injection"]))
+
     checks: list[Check] = []
     for e in selected:
         report = load(paths[e])
@@ -198,6 +210,8 @@ def main() -> int:
             checks += triage_checks(report)
         elif e == "ask":
             checks += ask_checks(report, thresholds["ask"])
+        elif e == "injection":
+            checks += injection_checks(report, thresholds["injection"])
 
     summary = summary_markdown(checks)
     print("\n" + summary)

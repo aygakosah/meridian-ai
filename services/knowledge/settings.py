@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     embedding_dimensions: int = 1024  # cut from 3,072: Free tier index is 50 MB
     top_k: int = 5  # heading index: recall@5 = 100% on the retrieval eval (2026-12-06)
     grounded_prompt_id: str = "knowledge-grounded.system"
-    grounded_prompt_version: int = 3  # v3: fixes ret-023 (neighbouring-situation answer)
+    grounded_prompt_version: int = 7  # v7: v3 + a later date no longer wins a conflict
     # Agentic RAG (Week 5, pattern 4): plan 1-3 searches per question. Off until the multi-hop
     # eval shows it helps without hurting single-hop questions (evals/run_multihop.py).
     agentic_retrieval: bool = False

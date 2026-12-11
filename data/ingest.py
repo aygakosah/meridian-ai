@@ -43,6 +43,8 @@ from services.knowledge.search_index import (
     to_search_documents,
 )
 from services.knowledge.settings import Settings
+from services.knowledge.shields import SCOPE as SHIELDS_SCOPE
+from services.knowledge.shields import PromptShields
 
 CORPUS = Path(__file__).parent / "corpus"
 LAYOUT_CACHE = CORPUS / "layout"
@@ -116,6 +118,9 @@ def main() -> None:
         api_key=get_bearer_token_provider(credential, TOKEN_SCOPE),
     )
     indexes = SearchIndexClient(settings.search_endpoint, credential)
+    shields = PromptShields(
+        settings.azure_endpoint, lambda: credential.get_token(SHIELDS_SCOPE).token
+    )
 
     upload_documents(container, manifest)
     LAYOUT_CACHE.mkdir(exist_ok=True)
@@ -124,12 +129,20 @@ def main() -> None:
     }
 
     tokens = 0
+    quarantined: list[str] = []
     for strategy in STRATEGIES:
         name = index_name(strategy)
         recreate_index(indexes, name, settings.embedding_dimensions)
         docs: list[dict[str, Any]] = []
         for meta in manifest:
             chunks = chunk(strategy, markdown[meta["file"]])
+            # Prompt Shields: chunks with injected instructions never reach the index.
+            # ShieldError (scan failed) stops the ingest: never index unscanned text.
+            flags = shields.scan([c.text for c in chunks])
+            for c, flagged in zip(chunks, flags, strict=True):
+                if flagged:
+                    quarantined.append(f"{name}/{meta['id']}#{c.index}: {c.text[:80]!r}")
+            chunks = [c for c, flagged in zip(chunks, flags, strict=True) if not flagged]
             response = embedder.embeddings.create(
                 model=settings.embedding_deployment,
                 input=[embedding_text(meta["title"], c) for c in chunks],
@@ -144,6 +157,10 @@ def main() -> None:
         if failed:
             raise SystemExit(f"{name}: {len(failed)} chunks failed to index: {failed}")
         print(f"{name}: {len(docs)} chunks from {len(manifest)} documents")
+    shields.close()
+    print(f"quarantined by Prompt Shields: {len(quarantined)} chunks")
+    for q in quarantined:
+        print(f"  {q}  -> tell the document owner")
     print(f"embedding tokens: {tokens:,} (about ${tokens * 0.13 / 1_000_000:.4f} at $0.13/1M)")
 
 
