@@ -32,6 +32,7 @@ from services.knowledge.llm import (
     ModelOutputError,
     ModelUnavailableError,
 )
+from services.knowledge.planner import plan_searches, retrieve_planned
 from services.knowledge.prompts import Prompt, load_prompt
 from services.knowledge.retrieval import Retriever, SearchRetriever, SearchUnavailableError
 from services.knowledge.router import RouteDecision, route_question
@@ -137,6 +138,7 @@ def create_app(
         app.state.prompt = load_prompt(cfg.prompt_id, cfg.prompt_version)
         app.state.triage_prompt = load_prompt(cfg.triage_prompt_id, cfg.triage_prompt_version)
         app.state.grounded_prompt = load_prompt(cfg.grounded_prompt_id, cfg.grounded_prompt_version)
+        app.state.planner_prompt = load_prompt(cfg.planner_prompt_id, cfg.planner_prompt_version)
         # Search is optional: without KA_SEARCH_ENDPOINT, /knowledge/ask returns 503.
         real_search = None
         if retriever is not None:
@@ -303,7 +305,16 @@ def create_app(
                 status_code=503, detail="Could not check your document access, try again shortly"
             ) from err
         try:
-            sources = await retriever.retrieve(body.question, user_token)
+            if cfg.agentic_retrieval:
+                plan = await plan_searches(
+                    llm, request.app.state.planner_prompt, body.question, cfg.deployment
+                )
+                sources = await retrieve_planned(
+                    retriever, plan, user_token, cfg.agentic_max_sources
+                )
+            else:
+                plan = None
+                sources = await retriever.retrieve(body.question, user_token)
             result = await answer_question(
                 llm,
                 prompt,
@@ -340,6 +351,20 @@ def create_app(
             ",".join(s.chunk_id for s in sources),
             ",".join(s.sid for s in cited),
         )
+        if plan is not None:
+            logger.info(
+                "llm_call endpoint=knowledge_plan user=%s prompt=%s v%d queries=%d fallback=%s "
+                "in=%d out=%d cost_usd=%.6f latency_ms=%d",
+                user.oid,
+                request.app.state.planner_prompt.id,
+                request.app.state.planner_prompt.version,
+                len(plan.queries),
+                plan.fallback,
+                plan.input_tokens,
+                plan.output_tokens,
+                cost_usd(plan.input_tokens, plan.output_tokens, cfg),
+                plan.latency_ms,
+            )
         return KnowledgeAskOut(
             answer=result.text,
             citations=[
