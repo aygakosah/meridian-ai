@@ -2,6 +2,26 @@
 
 All notable changes, one entry per weekly tag. Format: [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.0] - 2026-12-12 (Week 5)
+### Added
+- **Sign-in on every endpoint except `/health`** (Entra ID, tokens checked in code: signature, issuer, tenant, audience, expiry, scope); app registration, groups and federated credential in Terraform (`infra/envs/dev/auth.tf`).
+- **Permission-aware retrieval** (ADR-003): Azure AI Search enforces document groups using the user's own token (on-behalf-of exchange with the app's managed identity, no secret); fails closed. Audit log line per answer (user id, chunks retrieved and cited; never the question or answer).
+- **CI eval gate** (`evals/gate.py`, `.github/workflows/evals.yml`): read-only PR identity; retrieval x3, grounded x2, triage, `/ask`, injection; thresholds in `evals/thresholds.json`; gpt-4o judge on prompt PRs and weekly. 14 checks.
+- **Agentic retrieval** (`services/knowledge/planner.py`, pattern 4): planner prompt splits two-part questions into 1-3 searches; multi-hop eval (`evals/run_multihop.py`). **Off by default** (latency).
+- **Planted-injection test** (`evals/run_injection.py`, 7 attacks) and **Prompt Shields at ingestion** (`services/knowledge/shields.py`): flagged chunks never reach the index.
+- **Faithfulness/relevance judge** (`evals/grounded_judge.py`, `grounded-judge` v1), calibrated on 8 hand-labelled answers first.
+- Stakeholder documents: Aisha follow-up, Helen's conditions reply, urgent-removal runbook, demo script, known limitations and risk register.
+### Changed
+- Served grounded prompt **v7**: a later effective date no longer wins a conflict (the CI gate caught a planted newer document overriding policy through v3's freshness rule).
+- Search queries retry after dropped connections (`services/knowledge/search_retry.py`).
+- Service principal requires assignment (Helen's condition 1; configured, apply pending).
+### Removed
+- The Week 4 stopgap filter (`audience/any(a: a eq 'all')`): replaced by per-user permissions.
+### Known limitations
+- Two polite injected instructions still get through (`known_obeyed` in thresholds.json).
+- Revoking group access takes ~4 minutes (one measurement); account-disable path untested.
+- Evidence comes from 26 synthetic questions and 8 synthetic documents.
+
 ## [0.4.0] - 2026-12-08 (Week 4)
 ### Added
 - RAG infrastructure (`infra/envs/dev/rag.tf`): documents storage account (keyless, versioned), **AI Search Free** with Entra ID only, `text-embedding-3-large` deployment (UK regional, NoAutoUpgrade), least-privilege roles.

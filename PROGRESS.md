@@ -1,7 +1,7 @@
 # Progress
-Current week: 5 in progress (started 10 Dec, ~3 weeks ahead): permissions done; CI eval gate, agentic RAG, judge next | Phase: 1 – Foundations | Mode: teach (fast on fundamentals)
+Current week: 5 DONE (v0.5.0, 12 Dec, ~3 weeks ahead); next: Week 6 (tool-calling agents) after the learner's weekend review of Weeks 4–5 (`docs/learning/weeks-4-5-explained.md`) | Phase: 1 – Foundations | Mode: teach (fast on fundamentals)
 
-## Week 5 (4–10 Jan, started early 10 Dec): RAG II, permissions + sign-in + agentic RAG. IN PROGRESS
+## Week 5 (4–10 Jan, started early 10 Dec): RAG II, permissions + sign-in + agentic RAG. DONE (v0.5.0, 12 Dec)
 - [x] Spike: AI Search native document-level access works on the Free tier (fails closed, trims to groups, filters can't widen, elevated read is the bypass) → `docs/architecture/week5-permissions.md` (10 Dec)
 - [x] ADR-003 permission trimming: option B (search service enforces), OBO, guardrails, P1–P5 (learner v1; Claude wrote v2 at the learner's request) (10 Dec)
 - [x] Entra app registration, groups, federated credential in Terraform (PR #35, learner applied) (10 Dec)
@@ -10,10 +10,18 @@ Current week: 5 in progress (started 10 Dec, ~3 weeks ahead): permissions done; 
 - [x] CI eval gate: read-only PR identity, several runs, thresholds (Claude set them at the learner's request), 12 checks (PR #38, #40) (11 Dec)
 - [x] Agentic RAG, pattern 4: planner + merged searches, flag OFF (planner latency); prompt written by Claude at the learner's request (PR #39) (11 Dec)
 - [x] Planted-injection test: Prompt Shields at ingestion, CI guardrail; CI caught inj-002 (freshness rule abused); fixed in prompt v7 (minimal diff; learner v4 x3, v5; Claude v6 failed) (PR #40) (11 Dec)
-- [ ] Faithfulness/relevance judge (learner writes the judge prompt; calibration set first)
-- [ ] Prompt v4: wording for "documents not available to you" (agree with Helen)
-- [ ] Demo script + known limitations → GATE 1
-- [ ] Owed: Aisha discovery (Fri 11 Dec), `/cost` (Fri 11 Dec), Helen review of permissions
+- [x] Faithfulness/relevance judge: calibrated on 8 labelled answers (8/8 faithful, 8/8 relevant after cal-007 relabel); v7 100%/100% judged; in the gate for prompt PRs + weekly; prompt written by Claude at the learner's request (PR #41) (11 Dec)
+- [~] "Not available to you" wording: **proposed** to Helen in writing (`docs/field/helen-conditions-2026-12-12.md`); not changed until she agrees (moved to Week 6 backlog)
+- [x] Demo script (`docs/product/demo-script-knowledge-assistant.md`) + known limitations and risk register (`docs/product/known-limitations-knowledge-assistant.md`) (12 Dec)
+- **GATE 1:** knowledge assistant live in dev ✅; eval gate green (14/14) ✅; "you can explain every retrieval design choice": **learner self-check this weekend** with `docs/learning/weeks-4-5-explained.md`, then a 10-question quiz before Week 6
+- [x] `/cost` (11 Dec): £4.25 month to date; MS Bing £0.06 unexplained
+- [x] Aisha discovery (12 Dec, a day late): 6/10. Baseline (gut), WISMO 1,250/wk, owners, 5 named pilot agents. Missed: business-owner confirmation; described freshness wrongly twice (the status filter already does what she asked); vague update process
+- [x] Follow-up to Aisha written (`docs/field/aisha-followup-2026-12-12.md`, Claude at the learner's request): correction on freshness, one-folder update process, business-owner question, tally sheet. **Send by Mon 14 Dec.** Aisha owes: real-version list Wed 16 Dec, tally from Mon 14 Dec
+- [x] Helen review part 1 (12 Dec): 5/10. Three conditions set (assignment required + guest test; repeated revocation tests + runbook; who-can-ingest list + honest risk register + no external content). Missed: front door vs document permissions; described option A's filter, not Search's cache; didn't know who can ingest (only you); called polite injection 'not harmful'; ended before audit log and wording
+- [x] Written reply to Helen (`docs/field/helen-conditions-2026-12-12.md`) + urgent-removal runbook (`docs/security/urgent-removal-runbook.md`); who-can-ingest list verified against Azure roles (only the learner; keys off)
+- [ ] Condition 1: `terraform apply` (assignment required, plan 1 add 1 change) + test T4 (needs a test account: ask first)
+- [ ] Condition 2: revocation tests T1–T3 x3 with a test account (Week 6)
+- [ ] Helen part 2 meeting: audit log retention, wording, group admins (Week 6)
 
 ## Week 4 (28 Dec–3 Jan, started early 6 Dec): RAG I, ingestion + retrieval + grounded answers. DONE (v0.4.0, 8 Dec)
 Cert link: AI-103 "Implement knowledge mining and information extraction" (Document Intelligence layout, AI Search vector/hybrid, filters).
@@ -167,6 +175,7 @@ Accounts still needed: Azure budget alert (Week 0); Dynamics 365 trial (start ~W
 | 2026-12-03 | < £3 expected for Week 1 | Created `rg-meridian-dev-uks`: Foundry resource (no standing cost), gpt-4.1-mini Standard (pay per token, ~$0.44–0.53/M in, ~$1.76–2.11/M out, third-party figures). Nothing idles at a cost |
 | 2026-12-04 | **£0.008 actual** (1 Nov–4 Dec, all Azure OpenAI tokens in `rg-meridian-dev-uks`) | Weekly /cost. PAYG: Foundry resource + 1 deployment (gpt-4.1-mini Standard, 10k TPM), no idle cost. Free Trial sub: learner's AI-103 practice resource (Foundry + Log Analytics + App Insights, no model deployments, £0). Nothing to tear down. ⚠ az default subscription had switched to Free Trial: fix before Terraform (Week 2) |
 | 2026-12-08 | < £1 for Week 4 (estimate; no Cost Management check this week) | New: docs storage (pennies), AI Search **Free** (£0), text-embedding-3-large (pay per token, ~$0.0006 per full ingest). Document Intelligence ~16p (two layout runs), evals ~20p. Nothing idles at a cost. Basic AI Search (~£60/month) **not** created: needs Priya's approval |
+| 2026-12-11 | **£4.25 actual, month to date** (1–11 Dec; Cost Management lags up to a day, so today's eval runs are not all in) | Weekly /cost. Foundry Models £3.19 (evals: CI gate ~13p/PR, judge ~12p when on), Container Registry Basic £0.86 (fixed ~£4/month), Foundry Tools £0.12 (Document Intelligence, Prompt Shields), **MS Bing Services £0.06 (unexplained: no Bing resource; check before next week)**, AI Search Free £0.01, storage <1p, Container Apps £0 (scale to zero). Projection ~£12–15 for December vs $50 (≈£39) budget. Nothing to tear down |
 
 ## Cert readiness
 - AI-103: 0% (not started). Target: Week 7, with a decision gate in Week 6.

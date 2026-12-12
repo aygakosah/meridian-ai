@@ -86,8 +86,22 @@ resource "azuread_application_pre_authorized" "azure_cli" {
 
 resource "azuread_service_principal" "knowledge" {
   client_id = azuread_application.knowledge.client_id
-  # Gap (noted in week5-permissions.md): restricting the app to assigned *groups* needs Entra ID P1.
-  # Today any account in this single tenant can sign in; Search still trims what they can read.
+  # Helen's condition 1 (2026-12-12): only assigned users get a token for this API. Guests,
+  # service accounts and everyone else in the tenant are refused at sign-in (AADSTS50105).
+  app_role_assignment_required = true
+}
+
+# Who may sign in. This dev tenant has no Entra ID P1, so users are assigned one by one.
+# At Meridian (Microsoft 365 E3 includes P1) assign ONE group, e.g. knowledge-assistant-users,
+# and manage membership there (docs/security/urgent-removal-runbook.md).
+locals {
+  default_access_role = "00000000-0000-0000-0000-000000000000" # the app defines no app roles
+}
+
+resource "azuread_app_role_assignment" "knowledge_me" {
+  app_role_id         = local.default_access_role
+  principal_object_id = data.azuread_client_config.current.object_id # whoever runs terraform: you
+  resource_object_id  = azuread_service_principal.knowledge.object_id
 }
 
 data "azuread_service_principal" "search" {
