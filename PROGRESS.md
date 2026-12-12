@@ -19,8 +19,8 @@ Current week: 5 DONE (v0.5.0, 12 Dec, ~3 weeks ahead); next: Week 6 (tool-callin
 - [x] Follow-up to Aisha written (`docs/field/aisha-followup-2026-12-12.md`, Claude at the learner's request): correction on freshness, one-folder update process, business-owner question, tally sheet. **Send by Mon 14 Dec.** Aisha owes: real-version list Wed 16 Dec, tally from Mon 14 Dec
 - [x] Helen review part 1 (12 Dec): 5/10. Three conditions set (assignment required + guest test; repeated revocation tests + runbook; who-can-ingest list + honest risk register + no external content). Missed: front door vs document permissions; described option A's filter, not Search's cache; didn't know who can ingest (only you); called polite injection 'not harmful'; ended before audit log and wording
 - [x] Written reply to Helen (`docs/field/helen-conditions-2026-12-12.md`) + urgent-removal runbook (`docs/security/urgent-removal-runbook.md`); who-can-ingest list verified against Azure roles (only the learner; keys off)
-- [ ] Condition 1: `terraform apply` (assignment required, plan 1 add 1 change) + test T4 (needs a test account: ask first)
-- [ ] Condition 2: revocation tests T1–T3 x3 with a test account (Week 6)
+- [x] Condition 1 (12 Dec): assignment required applied; fresh-token sign-in works; T4 unassigned user refused (AADSTS50105)
+- [x] Condition 2 tests (12 Dec): T1 group removal 209/37/38 s (worst 3.5 min); T2 disable → refused at once; T3 `/ask` works 72 min after disable (gap, options sent to Helen)
 - [ ] Helen part 2 meeting: audit log retention, wording, group admins (Week 6)
 
 ## Week 4 (28 Dec–3 Jan, started early 6 Dec): RAG I, ingestion + retrieval + grounded answers. DONE (v0.4.0, 8 Dec)
