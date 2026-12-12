@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Version** | v1.1 (8 Dec 2026). v1 reviewed by Priya Shah; this version adds numbers, owners, exit criteria and cost |
+| **Version** | v1.2 (12 Dec 2026): baseline estimates and pilot names from Aisha Khan's discovery; security conditions from Helen Marsh. v1.1 (8 Dec) added numbers, owners, exit criteria and cost |
 | **Author** | Gideon Akosah (AI engineering) |
 | **Exec sponsor** | Priya Shah, CTO |
-| **Business owner** | Aisha Khan, Head of Customer Service (to confirm at discovery, by Fri 11 Dec) |
+| **Business owner** | Aisha Khan, Head of Customer Service: **proposed, not yet confirmed** (asked in writing, 14 Dec) |
 | **Sign-off before go-live** | Helen Marsh, CISO |
 | **Decision needed** | Approval to start a staff pilot in late January 2027, with the exit criteria below |
 
@@ -14,10 +14,12 @@ Customer service staff answer policy questions all day: returns windows, deliver
 
 In 2025 a vendor chatbot (about £38k, live for six weeks) quoted a returns window from a year-old FAQ: 30 days for clearance items, when the policy had changed to 14. It cited no sources and had no owner. A customer found the error before we did, on LinkedIn. **Any new assistant has to prove it answers from current documents only, shows where each answer came from, and says "I don't know" when it doesn't.**
 
-**Baseline: not yet measured.** We don't know how many questions agents look up a day or how long each takes. Measuring this with Aisha's team before the pilot is a dependency (section 9). Without it we can show accuracy, but not time saved.
-- Agents in the team: [TBC with Aisha]
-- Policy lookups per agent per day: [TBC with Aisha]
-- Minutes per lookup today: [TBC with Aisha]
+**Baseline: estimated, being measured.** Aisha Khan's estimates (12 Dec); a one-week tally sheet with 5 agents from 14 Dec replaces them with measured numbers.
+- Agents in the team: **22 agents + 2 team leaders** (solid)
+- Policy lookups per agent per day: **10–15** (estimate)
+- Minutes per lookup today: **1 if known, 3–5 if searching SharePoint** (estimate); new starters take ~3 months to be confident
+- Team leaders interrupted ~**30 times a day each** with policy questions (estimate)
+- Rough size of the prize: 22 × 12 lookups × ~3 min ≈ **13 agent-hours a day** spent finding policy (estimate, to be replaced by the tally)
 
 ## 2. What we're building (v1)
 A staff-only assistant that answers questions **from Meridian's current documents**. Every factual sentence cites its source: document, section and effective date. When the documents don't cover a question, it says exactly that and suggests which team to ask. It drafts customer replies for staff to check. **It never sends anything itself.**
@@ -44,7 +46,7 @@ Built and tested in dev (Week 4):
 | Metric | Target | Measured by |
 |---|---|---|
 | Answers judged correct, with a correct citation | **≥ 90%** | Pilot agents mark every answer correct or wrong (thumbs + reason); team leaders review a sample |
-| Time to answer a policy question | From [TBC baseline] to **< 1 minute** | Timed sample before and during the pilot |
+| Time to answer a policy question | From **3–5 minutes** (estimate; tally from 14 Dec) to **< 1 minute** | Timed sample before and during the pilot |
 | Weekly active pilot users | **≥ 70%** of the pilot group | Usage logs |
 | Engineering test set, grown with Aisha's team | **≥ 100 real-looking questions** before 18 March (26 today, all synthetic) | Automated evaluation in every release |
 
@@ -78,12 +80,12 @@ Built and tested in dev (Week 4):
 
 ## 8. Rollout
 1. **Before the pilot (by mid-January 2027):**
-   - Entra ID sign-in on the endpoint;
-   - per-user permissions and an audit log;
-   - Helen's security review;
-   - the baseline measured;
-   - real documents agreed with Aisha, each with a named owner.
-2. **Pilot (late January, 2 weeks):** 5 customer service agents chosen with Aisha, mixing experienced and newer staff. Every answer is checked by the agent before use; team leaders review a sample daily.
+   - ✅ Entra ID sign-in on the endpoint; ✅ per-user permissions and an audit log (Week 5, dev);
+   - Helen's three conditions ([reply](../field/helen-conditions-2026-12-12.md)): assignment required + guest test; repeated revocation tests + [runbook](../security/urgent-removal-runbook.md); who-can-ingest list + honest risk register + no external content;
+   - the baseline measured (tally sheet, from 14 Dec);
+   - real documents agreed with Aisha, each with a named owner, in one folder ([update process](../field/aisha-followup-2026-12-12.md));
+   - known limitations shared ([list](known-limitations-knowledge-assistant.md)).
+2. **Pilot (late January, 2 weeks, not the first week of January):** Ravi Patel, Chloe Bennett, Liam Doyle, Megan Hughes and Sam Whitfield, overseen by team leader Jade Morris (chosen by Aisha: expert, new starter, email queue, hybrid, sceptic). No more than ~10 minutes a day of extra work. Every answer is checked by the agent before use; Jade reviews a sample daily.
 3. **Exit criteria at the end of the pilot:**
    - **Go** (widen to the whole customer service team): ≥ 90% judged correct, 0 guardrail breaches, ≥ 70% weekly active.
    - **Extend** (2 more weeks, after fixes): 80–90% correct, 0 guardrail breaches.
@@ -111,5 +113,5 @@ Built and tested in dev (Week 4):
 
 ## 11. Cost
 - **Now:** about **$0.81 per 1,000 questions** (about £0.65), for model and search together. Search is on the free tier; document processing is about 1p a page, paid once per document version.
-- **Pilot:** 5 agents × [TBC] questions a day is pennies a month. Even 50 agents asking 100 questions a day would be about £70 a month, well inside the £3,000 a month ceiling for all AI running costs.
+- **Pilot:** 5 agents × ~15 questions a day ≈ 1,500 questions a month ≈ £1 a month. Even 50 agents asking 100 questions a day would be about £70 a month, well inside the £3,000 a month ceiling for all AI running costs.
 - **Expected step up:** before the pilot, search moves to a paid tier for real documents and security features: **about £60 a month** (to confirm in Week 5, with approval first).
