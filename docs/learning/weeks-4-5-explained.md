@@ -105,8 +105,8 @@ Staff member ──► sign-in token ──► our API checks the token ──�
 |---|---|
 | Never quotes the superseded returns policy (status filter: 0 in every run) | Only tested on **synthetic** documents and questions **we wrote**. Real questions will be messier |
 | Restricted contract hidden from people outside Procurement (live P1–P5, CI: 0 leaks) | **2 polite injection attacks** still add text to answers |
-| Answers cite real sources; invented citations caught in code | Removing group access takes **~4 minutes**; disabling an account is **untested** |
-| Says "I couldn't find this" instead of guessing | **Any account in the tenant can sign in** until `terraform apply` of "assignment required" (Helen's condition 1) |
+| Answers cite real sources; invented citations caught in code | Removing group access takes **up to ~4 minutes** (tested 4×); disabling an account cuts document access **at once**, but `/ask` keeps working **72 min** until the token expires |
+| Says "I couldn't find this" instead of guessing | Only **assigned** users can sign in now (applied and tested 12 Dec); at Meridian that becomes one group |
 | 100% on 26 grounded questions, 100% faithful by the judge | **Two-part questions** sometimes half answered (planner built but off) |
 | Every change tested automatically; costs ~£0.65 per 1,000 questions | Documents loaded by hand; nobody at Meridian reviews them on a schedule yet |
 
