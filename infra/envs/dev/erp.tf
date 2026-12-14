@@ -3,6 +3,8 @@
 # £0 while stopped (`make db-stop`; Azure restarts a stopped server after 7 days). Storage 32 GB
 # ≈ £3/month whether running or not. Backups: 7 days, included up to the storage size.
 #
+# One-off per subscription: `az provider register --namespace Microsoft.DBforPostgreSQL` (done 14 Dec).
+#
 # Security: Entra ID sign-in only (password auth OFF, so there is no password to leak).
 # Public endpoint, reachable from Azure services and from the learner's IP only. A private endpoint
 # needs a VNet for Container Apps (Week 11 stretch). Who may read what is set by database roles,
