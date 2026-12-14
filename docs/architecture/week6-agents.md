@@ -84,3 +84,33 @@ az postgres flexible-server start -g rg-meridian-dev-uks -n psql-meridian-dev-66
 ```
 
 Sign-in is Entra ID only: password authentication is off, so there's no database password anywhere.
+
+## The MCP server (step 2)
+
+Built 14 Dec on **MCP Python SDK 2.3.0** (v2 is the stable line; `FastMCP` is now `MCPServer`, imported
+from `mcp.server`, and result fields are snake_case, e.g. `structured_content`). Code in
+[services/erp_mcp/](../../services/erp_mcp/), tests in
+[tests/unit/test_erp_mcp.py](../../tests/unit/test_erp_mcp.py).
+
+| Concern | How |
+|---|---|
+| What the agent reads | Names, descriptions and parameter text are loaded from [erp-tools.v1.md](../../agents/prompts/erp-tools.v1.md). The server refuses to start if a tool or parameter is missing from it |
+| Input checks | Order id `^SO-\d{6}$`; site one of LDS/DAV/BRS; `days_ahead` 1-14; `group_by` one of site/carrier/supplier; dates within the last 56 days. Bad input is rejected before any SQL runs |
+| SQL safety | Values are always bound as parameters. The only composed SQL (the GROUP BY) comes from a fixed table in the code |
+| Database access | Entra token as the password; read-only transactions and a 5 s statement timeout set per connection; `SET ROLE erp_reader`, so even an admin login can only read the reporting views |
+| Errors | Database errors are logged for us and replaced with a short safe message for the agent |
+| Audit | One JSON line per call on the `erp_mcp.audit` logger: caller (Entra object id), tool, arguments, outcome (ok / not_found / rejected / error), rows, ms |
+| Sign-in | The Week 5 `EntraTokenValidator`, wrapped as the SDK's `TokenVerifier`; scope `Erp.Read`. Any failure means 401 (fails closed). The HTTP app refuses to start without sign-in settings |
+
+**Live run against the dev database (in-process client, 14 Dec):** all three tools answered; unknown
+order gave `not_found`; a 2026-01-01 start date and `SO-1; DROP TABLE x` were rejected without a
+query. Latency from the laptop was about 0.8 s per call after caching the database token and using one
+connection per call (it was 1.5-2 s before).
+
+**Known gaps:**
+- Calls rejected by the SDK's own schema check (e.g. a malformed order id) never reach our code, so
+  they are not in our audit log yet. The SDK's middleware hook could close this, but it is marked
+  provisional in 2.3.0.
+- Supplier figures count an order under every supplier it waited on.
+- Not deployed yet: needs an app registration with the `Erp.Read` scope, a Container App, and a
+  database login role for its managed identity (step 2b).
