@@ -65,3 +65,22 @@ audit log, and the text-to-SQL eval passes with 0 write attempts reaching the da
   preview, so the agent runs in our own Container App.
 - MCP Python SDK: stable v1.x; Streamable HTTP with OAuth bearer tokens via a `TokenVerifier`. A newer
   protocol revision (2026-07-28) exists; pin the SDK version and re-check before coding.
+
+## The database (step 1)
+
+Azure Database for PostgreSQL Flexible Server, Burstable B1ms, in [erp.tf](../../infra/envs/dev/erp.tf).
+
+| Item | Cost (UK South retail, 14 Dec 2026) |
+|---|---|
+| Compute B1ms | £0.0145/hour ≈ **£10.60/month** if always on; **£0 while stopped** |
+| Storage 32 GB | ≈ £3/month, running or stopped |
+| Backups (7 days) | Included up to 32 GB |
+
+Stop it when you're not working on Week 6 (Azure starts a stopped server again after 7 days):
+
+```
+az postgres flexible-server stop  -g rg-meridian-dev-uks -n psql-meridian-dev-6600
+az postgres flexible-server start -g rg-meridian-dev-uks -n psql-meridian-dev-6600
+```
+
+Sign-in is Entra ID only: password authentication is off, so there's no database password anywhere.
