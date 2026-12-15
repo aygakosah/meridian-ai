@@ -32,7 +32,7 @@ TABLES = [
 ]
 
 
-def connect() -> psycopg.Connection:
+def connect(dbname: str = "erp") -> psycopg.Connection:
     token = (
         AzureCliCredential().get_token("https://ossrdbms-aad.database.windows.net/.default").token
     )
@@ -43,7 +43,7 @@ def connect() -> psycopg.Connection:
         text=True,
         check=True,
     ).stdout.strip()
-    return psycopg.connect(host=HOST, dbname="erp", user=user, password=token, sslmode="require")
+    return psycopg.connect(host=HOST, dbname=dbname, user=user, password=token, sslmode="require")
 
 
 def main() -> None:

@@ -19,10 +19,12 @@ from data.erp.load import connect
 def grant(role: str) -> None:
     if not re.fullmatch(r"id-meridian-[a-z0-9-]+", role):
         raise SystemExit(f"unexpected role name {role!r}: expected a Meridian identity name")
-    with connect() as conn:
+    # The pgaadauth functions live only in the built-in `postgres` database. Roles are
+    # server-wide, so creating and granting from there covers the `erp` database too.
+    with connect("postgres") as conn:
         exists = conn.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (role,)).fetchone()
         if not exists:
-            # Official managed-identity guide: name-based, run in the target database.
+            # Official managed-identity guide: create the login from the identity's name.
             conn.execute("SELECT * FROM pgaadauth_create_principal(%s, false, false)", (role,))
         r = sql.Identifier(role)
         conn.execute(sql.SQL("GRANT erp_reader TO {}").format(r))

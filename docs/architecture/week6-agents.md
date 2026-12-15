@@ -125,9 +125,15 @@ connection per call (it was 1.5-2 s before).
 - **Deploy role:** GitHub may deploy new images to this one app.
 
 The database login is not in Terraform (there is no provider for it).
-[data/erp/grant_app.py](../../data/erp/grant_app.py) creates it with
+[data/erp/grant_app.py](../../data/erp/grant_app.py) creates it (from the built-in `postgres` database, the only one with the `pgaadauth` functions) with
 `pgaadauth_create_principal`, adds it to `erp_reader`, and sets read-only transactions and a 5 s
 timeout **on the role itself**. The app also sets both on every connection, so there are two layers.
 
 `deploy-dev.yml` deploys every new image to both apps. It fails the deploy unless `/mcp` answers
 **401** to a call with no token.
+
+**Live test, 15 Dec:**
+- **Refused with 401:** no token, a garbage token, and a valid token issued for the knowledge API (wrong audience).
+- **With an `Erp.Read` token:** all 3 tools were listed and answered from live data, taking 81-103 ms inside Azure (the first call took about 1 s while the server fetched its database token).
+- **Audit:** every call was logged under the caller's Entra object id.
+- **The identity's database login:** member of `erp_reader` only; not a superuser; `default_transaction_read_only=on` and `statement_timeout=5s` set on the role; no access to the `erp` tables; no INSERT on the reporting views.
