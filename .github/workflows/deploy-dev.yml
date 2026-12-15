@@ -29,6 +29,7 @@ env:
   REGISTRY: acrmeridiandev6600
   RESOURCE_GROUP: rg-meridian-dev-uks
   APP: ca-knowledge-dev
+  ERP_APP: ca-erp-mcp-dev # Week 6: the ERP MCP server, same image, different command
 
 jobs:
   deploy:
@@ -76,3 +77,21 @@ jobs:
             test "$code" = "401"
           done
           echo "Deployed $IMAGE to https://$FQDN"
+      - name: Deploy ERP MCP server (same image) and check it refuses callers without sign-in
+        run: |
+          if ! az containerapp show -n "$ERP_APP" -g "$RESOURCE_GROUP" -o none 2>/dev/null; then
+            echo "$ERP_APP not created yet (terraform apply pending): skipping"; exit 0
+          fi
+          az containerapp update -n "$ERP_APP" -g "$RESOURCE_GROUP" --image "$IMAGE" \
+            --query "properties.latestRevisionName" -o tsv
+          FQDN=$(az containerapp show -n "$ERP_APP" -g "$RESOURCE_GROUP" \
+            --query "properties.configuration.ingress.fqdn" -o tsv)
+          for i in $(seq 1 12); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" -X POST "https://$FQDN/mcp" \
+              -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" \
+              -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}')
+            [ "$code" != "000" ] && [ "$code" != "502" ] && [ "$code" != "503" ] && break
+            echo "not ready yet ($i/12): $code"; sleep 10
+          done
+          echo "/mcp without a token -> $code"
+          test "$code" = "401"
