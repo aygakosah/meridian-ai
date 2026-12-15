@@ -1,5 +1,5 @@
 # Progress
-Current week: 6 IN PROGRESS (tool-calling agents) | step 1 ERP DB done (PR #45 merged); step 2 MCP server built, PR #46 open; next: step 2b deploy (Erp.Read app reg, Container App, DB login for its identity) | DB STOPPED 14 Dec (auto-starts after 7 days) | Phase: 1 – Foundations | Mode: teach (fast on fundamentals)
+Current week: 6 IN PROGRESS (tool-calling agents) | steps 1-2b done (ERP DB, MCP server live at ca-erp-mcp-dev, PRs #45-#47 merged); step 3 ops agent built on branch feat/week6-ops-agent (local, not pushed); next: learner writes agents/prompts/ops-agent.system.v1.md, then agent eval set | DB STOPPED 15 Dec (auto-starts after 7 days) | Phase: 1 – Foundations | Mode: teach (fast on fundamentals)
 
 ## Week 5 (4–10 Jan, started early 10 Dec): RAG II, permissions + sign-in + agentic RAG. DONE (v0.5.0, 12 Dec)
 - [x] Spike: AI Search native document-level access works on the Free tier (fails closed, trims to groups, filters can't widen, elevated read is the bypass) → `docs/architecture/week5-permissions.md` (10 Dec)
