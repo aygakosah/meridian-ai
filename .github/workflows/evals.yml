@@ -27,6 +27,9 @@ concurrency:
   cancel-in-progress: true # a new push makes the old run's verdict irrelevant
 
 env:
+  # Use only the OIDC az login. Some GitHub runners answer the managed-identity probe, which
+  # stopped DefaultAzureCredential before it reached the CLI login (gate failure, 15 Dec).
+  AZURE_TOKEN_CREDENTIALS: AzureCliCredential
   KA_AZURE_ENDPOINT: https://ais-meridian-dev-6600.cognitiveservices.azure.com
   KA_SEARCH_ENDPOINT: https://srch-meridian-dev-6600.search.windows.net
 
