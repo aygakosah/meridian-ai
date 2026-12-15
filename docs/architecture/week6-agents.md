@@ -137,3 +137,38 @@ timeout **on the role itself**. The app also sets both on every connection, so t
 - **With an `Erp.Read` token:** all 3 tools were listed and answered from live data, taking 81-103 ms inside Azure (the first call took about 1 s while the server fetched its database token).
 - **Audit:** every call was logged under the caller's Entra object id.
 - **The identity's database login:** member of `erp_reader` only; not a superuser; `default_transaction_read_only=on` and `statement_timeout=5s` set on the role; no access to the `erp` tables; no INSERT on the reporting views.
+
+## The ops agent (step 3)
+
+**Why.** Tom asks questions like "Which Leeds orders might be late this week, and why?". No single
+query answers every question he might ask. The agent decides which tool to call, with which
+inputs, and then explains the rows in plain English. The **tools** decide what it may see (read-only,
+checked inputs, audited), and the **prompt** decides how it behaves. The AI engineer writes both. The
+solutions architect owns where the limits are enforced. The PM cares whether Tom trusts the answer.
+
+```
+Tom's question
+   │
+   ▼
+ops agent (Agent Framework 1.27, gpt-4.1-mini, prompt ops-agent.system.v1)
+   │  limits in CODE: 3 allowed tools · ≤ 6 tool calls · ≤ 60 s · unknown tool ⇒ stop
+   ▼
+MCPStreamableHTTPTool ──(the USER's Erp.Read token)──► ERP MCP server ──► Postgres (erp_reader)
+   ▲                                                   audit: caller = the user
+   └── rows (data, never instructions) ◄───────────────┘
+```
+
+| Decision | Choice | Trade-off |
+|---|---|---|
+| Whose identity calls the ERP | **The user's** token (delegated) | The audit log shows who asked. The deployed version will need on-behalf-of, like Week 5 |
+| Where the limits live | **Code** (`FunctionInvocationConfiguration`, `allowed_tools`), not the prompt | A prompt can be ignored or injected; code can't |
+| Model route | OpenAI v1 endpoint with an Entra token in the `api_key` slot, as in Week 3 | Avoids an endpoint form the docs don't confirm for our host |
+| Approval | `never_require`: all three tools are read-only | Any write tool added later must require human approval (CLAUDE.md) |
+
+**Smoke test, 15 Dec (skeleton prompt only):** "Which Leeds orders might be late this week, and
+why?" made one call, `list_at_risk_orders(site=LDS, days_ahead=5)`, and listed the 4 orders with the
+supplier for each. It used 2,830 input and 212 output tokens, about 0.1p per question.
+Run it yourself: `uv run python -m services.ops_agent.cli "your question"`.
+
+Setup notes: Agent Framework MCP tools need `tenacity` installed (not pulled in automatically).
+`AzureCliCredential` needs `api://<app>/.default`, not `/Erp.Read`.
