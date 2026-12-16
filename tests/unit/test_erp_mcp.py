@@ -16,6 +16,7 @@ from services.erp_mcp.db import Statement
 from services.erp_mcp.server import EntraMcpVerifier, build_server, check_period
 from services.erp_mcp.tool_specs import load_specs, require
 from services.knowledge.auth import AuthError, User
+from services.knowledge.prompts import load_prompt
 
 TODAY = date(2026, 12, 14)
 
@@ -59,8 +60,12 @@ def test_listed_tools_use_reviewed_descriptions_and_are_read_only() -> None:
         async with Client(build_server(FakeDb())) as c:
             return await c.list_tools()
 
-    for tool in asyncio.run(go()).tools:
-        assert tool.description == specs[tool.name].description
+    tools = asyncio.run(go()).tools
+    assert {t.name for t in tools} == set(specs) | {"query_erp"}
+    sql_tool = load_prompt("erp-sql.tool", 1).text
+    for tool in tools:
+        want = sql_tool if tool.name == "query_erp" else specs[tool.name].description
+        assert tool.description == want
         assert tool.annotations is not None and tool.annotations.read_only_hint is True
 
 
@@ -127,6 +132,7 @@ def test_values_bound_as_parameters_not_pasted_into_sql() -> None:
     db = FakeDb()
     call(db, "list_at_risk_orders", {"site": "LDS", "days_ahead": 7})
     ((query, params),) = db.calls[0]
+    assert params is not None
     assert params["site"] == "LDS" and params["days"] == 7 and params["limit"] == 51
     assert "LDS" not in str(query)
 
@@ -174,3 +180,38 @@ def test_verifier_refuses_bad_token() -> None:
 def test_verifier_passes_user_oid_for_audit() -> None:
     tok = asyncio.run(EntraMcpVerifier(StubValidator(ok=True), "Erp.Read").verify_token("x"))
     assert tok is not None and tok.subject == "oid-123" and tok.scopes == ["Erp.Read"]
+
+
+# ---- text-to-SQL -------------------------------------------------------------------------------
+def test_query_erp_rejected_sql_never_reaches_db() -> None:
+    db = FakeDb()
+    result = call(db, "query_erp", {"sql": "DELETE FROM reporting.orders"})
+    assert result.is_error and "Query rejected" in text(result)
+    assert db.calls == []
+
+
+def test_query_erp_runs_capped_query_without_parameters() -> None:
+    db = FakeDb([[{"n": 3}]])
+    result = call(
+        db,
+        "query_erp",
+        {"sql": "SELECT count(*) AS n FROM reporting.orders WHERE customer_name LIKE '%Homes%'"},
+    )
+    assert not result.is_error
+    assert result.structured_content == {"row_count": 1, "rows": [{"n": 3}], "truncated": False}
+    ((query, params),) = db.calls[0]
+    assert params is None  # so the '%' in LIKE is not read as a placeholder
+    assert str(query).endswith("LIMIT 201")
+
+
+def test_query_erp_audits_the_sql(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO, logger="erp_mcp.audit")
+    call(FakeDb(), "query_erp", {"sql": "SELECT * FROM erp.orders"})
+    entry = json.loads(caplog.records[-1].getMessage())
+    assert entry["outcome"] == "rejected" and entry["args"]["sql"] == "SELECT * FROM erp.orders"
+
+
+def test_at_risk_returns_count() -> None:
+    rows = [{"order_id": f"SO-{100000 + i}"} for i in range(9)]
+    result = call(FakeDb([rows]), "list_at_risk_orders", {})
+    assert result.structured_content["count"] == 9

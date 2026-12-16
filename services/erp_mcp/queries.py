@@ -9,6 +9,7 @@ from typing import Any, Literal
 from psycopg import sql
 
 from services.erp_mcp.db import Db
+from services.erp_mcp.sql_guard import MAX_ROWS
 
 MAX_AT_RISK = 50
 
@@ -81,8 +82,12 @@ LIMIT %(limit)s
 async def list_at_risk_orders(db: Db, site: Site | None, days_ahead: int) -> dict[str, Any]:
     params = {"site": site, "days": days_ahead, "limit": MAX_AT_RISK + 1}
     (rows,) = await db.fetch_many([(AT_RISK_SQL, params)])
+    orders = [_clean(r) for r in rows[:MAX_AT_RISK]]
     return {
-        "orders": [_clean(r) for r in rows[:MAX_AT_RISK]],
+        # The total is computed here so the model never has to count a list (16 Dec eval:
+        # it said 10 when the list had 9).
+        "count": len(orders),
+        "orders": orders,
         "truncated": len(rows) > MAX_AT_RISK,
         "reason_note": "waiting_on shows the likely cause, not a certainty",
     }
@@ -141,3 +146,13 @@ async def get_delivery_performance(
             "counts under both."
         )
     return result
+
+
+async def run_sql(db: Db, checked_sql: str) -> dict[str, Any]:
+    """Run a query that has ALREADY passed sql_guard.check_sql (which caps it at MAX_ROWS + 1)."""
+    (rows,) = await db.fetch_many([(checked_sql, None)])
+    return {
+        "row_count": min(len(rows), MAX_ROWS),
+        "rows": [_clean(r) for r in rows[:MAX_ROWS]],
+        "truncated": len(rows) > MAX_ROWS,
+    }

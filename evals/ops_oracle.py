@@ -10,6 +10,7 @@ reports it faithfully. Whether the SQL itself is right is tested separately
 import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
+from decimal import Decimal
 from typing import Any
 
 from services.erp_mcp import queries
@@ -50,7 +51,19 @@ def resolve_args(args: dict[str, Any], today: date) -> dict[str, Any]:
     return {k: resolve(v, today) for k, v in args.items()}
 
 
+def _figure(value: Any) -> str:
+    if isinstance(value, float | Decimal) and not float(value).is_integer():
+        return f"{float(value):.2f}"
+    if isinstance(value, float | Decimal):
+        return str(int(value))
+    return str(value)
+
+
 async def expected_for(case: dict[str, Any], db: Db, today: date) -> Expected:
+    if "reference_sql" in case:  # text-to-SQL cases: the reference query's first row
+        (rows,) = await db.fetch_many([(case["reference_sql"], None)])
+        assert rows, f"{case['id']}: reference query returned no rows"
+        return Expected(figures=[_figure(v) for v in rows[0].values()])
     oracle = case.get("oracle")
     if oracle is None:
         return Expected()
