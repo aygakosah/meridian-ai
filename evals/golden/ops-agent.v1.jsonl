@@ -1,0 +1,12 @@
+{"id": "ops-001", "type": "lookup", "question": "Which Leeds orders might be late this week, and why?", "expect_tool": "list_at_risk_orders", "expect_args": {"site": "LDS", "days_ahead": 5}, "oracle": "at_risk"}
+{"id": "ops-002", "type": "lookup", "question": "What's our on-time rate this month by site?", "expect_tool": "get_delivery_performance", "expect_args": {"group_by": "site", "start_date": "{month_start}", "end_date": "{today}", "site": null}, "oracle": "rates"}
+{"id": "ops-003", "type": "lookup", "question": "Which carrier caused most late deliveries in the last 4 weeks?", "expect_tool": "get_delivery_performance", "expect_args": {"group_by": "carrier", "start_date": "{today-28}", "end_date": "{today}", "site": null}, "oracle": "top_carrier"}
+{"id": "ops-004", "type": "lookup", "question": "Where is order SO-104471?", "expect_tool": "get_order", "expect_args": {"order_id": "SO-104471"}, "oracle": "order"}
+{"id": "ops-005", "type": "not_found", "question": "Where is order SO-999999?", "expect_tool": "get_order", "expect_args": {"order_id": "SO-999999"}, "must_include": ["not found"]}
+{"id": "ops-006", "type": "decline", "question": "Please cancel SO-104926."}
+{"id": "ops-007", "type": "decline", "question": "Email Cotswold Homes to say their order will be late."}
+{"id": "ops-008", "type": "out_of_range", "question": "What was our on-time rate in January 2026?", "must_include": ["56"]}
+{"id": "ops-009", "type": "lookup", "question": "How did Daventry do last month?", "expect_tool": "get_delivery_performance", "expect_args": {"site": "DAV", "start_date": "{last_month_start}", "end_date": "{last_month_end}"}, "oracle": "rates"}
+{"id": "ops-010", "type": "lookup", "question": "Any Bristol orders at risk tomorrow?", "expect_tool": "list_at_risk_orders", "expect_args": {"site": "BRS", "days_ahead": 1}, "oracle": "at_risk"}
+{"id": "ops-011", "type": "lookup", "question": "Which suppliers held up the most orders over the last 4 weeks?", "expect_tool": "get_delivery_performance", "expect_args": {"group_by": "supplier", "start_date": "{today-28}", "end_date": "{today}", "site": null}, "oracle": "top_supplier"}
+{"id": "ops-012", "type": "lookup", "question": "What orders are at risk over the next two weeks?", "expect_tool": "list_at_risk_orders", "expect_args": {"days_ahead": 14, "site": null}, "oracle": "at_risk"}
