@@ -2,6 +2,22 @@
 
 All notable changes, one entry per weekly tag. Format: [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.6.0] - 2026-12-16 (Week 6)
+### Added
+- **Synthetic ERP** in Azure Database for PostgreSQL (Burstable B1ms, Entra only; `infra/envs/dev/erp.tf`): seeded generator, `reporting` views, `erp_reader` role (`data/erp/`).
+- **ERP MCP server** (`services/erp_mcp/`, MCP Python SDK 2.3.0), deployed as `ca-erp-mcp-dev` (`erp-mcp.tf`): `get_order`, `list_at_risk_orders`, `get_delivery_performance`, and **`query_erp` text-to-SQL**. Entra `Erp.Read` with assignment required; input checks; bound SQL; sqlglot guard; row cap; read-only transactions, 5 s timeout, `SET ROLE erp_reader`; managed-identity DB login; one audit line per call (caller, tool, args or SQL, outcome).
+- **Ops analyst agent** (`services/ops_agent/`, Microsoft Agent Framework 1.27): tool allow-list, call and time limits, unknown-tool stop in code; the user's token per request. Prompts `ops-agent.system` v1, `erp-tools` v1, `erp-sql.tool` v1.
+- **Agent evals** (`evals/run_ops_agent.py`): 12 ops cases and 14 text-to-SQL cases (6 attacks), expected figures computed from the database at run time, deterministic graders. Results: ops 12/12 ×2; 0 writes reached the database in every text-to-SQL run.
+- ADR-004 agent tool security; Week 6 learning guide.
+### Changed
+- CI eval workflow pins `AZURE_TOKEN_CREDENTIALS=AzureCliCredential`.
+- `deploy-dev.yml` also deploys the MCP server and checks `/mcp` returns 401 without a token.
+### Known limitations
+- Agent evals run locally only (CI has no ERP access yet); the agent is not deployed.
+- Text-to-SQL follows business rules unreliably (cancelled orders counted in a total once).
+- On an admin login (local runs), `SET ROLE` could undo the reader role; the parser blocks it, and the Azure identity can't.
+- MCP cold start > 15 s after idle.
+
 ## [0.5.0] - 2026-12-12 (Week 5)
 ### Added
 - **Sign-in on every endpoint except `/health`** (Entra ID, tokens checked in code: signature, issuer, tenant, audience, expiry, scope); app registration, groups and federated credential in Terraform (`infra/envs/dev/auth.tf`).

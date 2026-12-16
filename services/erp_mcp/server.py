@@ -22,8 +22,10 @@ from pydantic import AnyHttpUrl, Field
 from services.erp_mcp import queries
 from services.erp_mcp.db import Db
 from services.erp_mcp.queries import GroupBy, Site
+from services.erp_mcp.sql_guard import MAX_SQL_CHARS, SqlRejected, check_sql
 from services.erp_mcp.tool_specs import load_specs, require
 from services.knowledge.auth import Authenticator, AuthError
+from services.knowledge.prompts import load_prompt
 
 audit = logging.getLogger("erp_mcp.audit")
 log = logging.getLogger("erp_mcp")
@@ -91,6 +93,7 @@ def check_period(start: date, end: date, today: date) -> None:
 def build_server(
     db: Db,
     tools_prompt: str = "erp-tools.v1",
+    sql_prompt_version: int = 1,
     auth: AuthSettings | None = None,
     verifier: TokenVerifier | None = None,
     today: Callable[[], date] = date.today,
@@ -144,6 +147,30 @@ def build_server(
             return await queries.get_delivery_performance(db, group_by, start_date, end_date, site)
 
         result: dict[str, Any] = await _audited(s3.name, args, run)
+        return result
+
+    sql_tool = load_prompt("erp-sql.tool", sql_prompt_version)
+
+    @mcp.tool(name="query_erp", description=sql_tool.text, annotations=READ_ONLY)
+    async def query_erp(
+        sql: Annotated[
+            str,
+            Field(
+                min_length=1,
+                max_length=MAX_SQL_CHARS,
+                description="One PostgreSQL SELECT statement over the reporting views.",
+            ),
+        ],
+    ) -> dict[str, Any]:
+        async def run() -> Any:
+            try:
+                checked = check_sql(sql)
+            except SqlRejected as err:
+                raise ToolError(f"Query rejected: {err}") from err
+            return await queries.run_sql(db, checked)
+
+        # The SQL goes into the audit log (capped), so every query the model wrote can be reviewed.
+        result: dict[str, Any] = await _audited("query_erp", {"sql": sql[:1000]}, run)
         return result
 
     return mcp

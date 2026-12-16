@@ -67,3 +67,23 @@
 - **Indirect prompt injection:** instructions planted in content the model reads (documents, emails, web pages) rather than typed by the user.
 - **Prompt Shields:** Azure AI Content Safety API that flags jailbreaks in user prompts and injected instructions in documents.
 - **Query decomposition:** splitting one question into several focused searches (agentic RAG).
+
+## Week 6: agents and tools
+- **Agent:** a model that chooses actions (tool calls) in a loop until it can answer.
+- **Function / tool calling:** the model replies "call tool X with these inputs" instead of text; code runs the tool and sends the result back.
+- **Tool description:** the text the model reads to choose a tool and fill in its inputs. It is part of the prompt, so it is versioned and reviewed like one.
+- **Agent loop:** ask the model → run the tool it asked for → send the result back → repeat until it answers. Limits on calls and time belong in code.
+- **MCP (Model Context Protocol):** an open standard for offering tools to AI applications ("USB for agent tools"); one server, many clients.
+- **Streamable HTTP:** the MCP transport over plain HTTPS (POST to `/mcp`).
+- **Text-to-SQL:** the model writes SQL from a question (pattern 7). Treat every query it writes as hostile.
+- **Allow-list:** permit only named things (views, functions); anything new is blocked until added. Fails safe, unlike a deny-list.
+- **Least privilege:** each identity can do only what it needs, and nothing more.
+- **Defence in depth:** several independent layers, so one bug isn't a breach.
+- **View (database):** a saved query that looks like a table; limits which columns are visible and usually can't be written to.
+- **`SET ROLE`:** switches a Postgres session to a narrower role. Only protects if the login has no stronger role to switch back to.
+- **Read-only transaction / statement timeout:** Postgres refuses any write inside the transaction / cancels a query that runs too long.
+- **Bound parameters:** values sent separately from the SQL text, so they can never change the query (the fix for SQL injection).
+- **Oracle (evals):** code that works out the expected answer when the test runs, for data that changes.
+- **Deterministic grader:** pass/fail decided by code, so the same input always gets the same verdict.
+- **False positive (grader):** a grader failing a good answer; test graders for these as well as for real failures.
+- **Scale to zero / cold start:** no running copies when idle (£0), at the price of a start-up delay on the next request.

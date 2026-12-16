@@ -4,7 +4,7 @@
     signed-in user) -> rows -> model -> answer with figures, period and likely causes
 
 Guardrails here, in code (the prompt is the learner's):
-  - only the three known tools are allowed, even if the server later offers more;
+  - only the four known tools are allowed, even if the server later offers more;
   - at most `max_tool_calls` tool calls and `max_seconds` per question;
   - an unknown tool name from the model ends the run instead of being guessed at;
   - tool errors are not passed back in detail (the server already hides database errors).
@@ -22,7 +22,7 @@ from agent_framework.openai import OpenAIChatCompletionClient
 from services.knowledge.prompts import Prompt, load_prompt
 from services.ops_agent.settings import OpsSettings
 
-ALLOWED_TOOLS = ("get_order", "list_at_risk_orders", "get_delivery_performance")
+ALLOWED_TOOLS = ("get_order", "list_at_risk_orders", "get_delivery_performance", "query_erp")
 
 TokenFn = Callable[[], str]  # returns a current Erp.Read token for the signed-in user
 ModelTokenFn = Callable[[], Awaitable[str]]  # returns a token for the model endpoint

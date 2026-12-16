@@ -28,7 +28,7 @@ def test_today_filled_into_instructions() -> None:
     assert instructions(p, date(2026, 12, 15)) == "Today is 2026-12-15."
 
 
-def test_only_the_three_erp_tools_are_allowed() -> None:
+def test_only_the_four_erp_tools_are_allowed() -> None:
     _, erp, _ = _build()
     assert (
         set(erp.allowed_tools)
@@ -37,6 +37,7 @@ def test_only_the_three_erp_tools_are_allowed() -> None:
             "get_order",
             "list_at_risk_orders",
             "get_delivery_performance",
+            "query_erp",
         }
     )
 

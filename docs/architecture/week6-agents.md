@@ -182,3 +182,39 @@ ambiguous question; one future window was labelled a day short; the empty-list r
 undelivered order counts as late. Reload at the start of each session:
 `uv run python -m data.erp.load --anchor <today>`. The agent's eval set must compute its expected
 figures from the database at run time, never from fixed numbers.
+
+## Text-to-SQL (step 4)
+
+**Decision:** the agent's model writes the SQL, and the MCP server only checks and runs it (`query_erp(sql)`). See ADR-004. The description, including the schema and two business rules, is in [erp-sql.tool.v1.md](../../agents/prompts/erp-sql.tool.v1.md), and the guard in [sql_guard.py](../../services/erp_mcp/sql_guard.py) (sqlglot 30.40).
+
+**Layers:**
+1. the prompt;
+2. the parser: one SELECT, `reporting.*` views only, allowed functions only, no locks or SELECT INTO;
+3. `LIMIT 201`;
+4. read-only transaction and 5 s timeout;
+5. `SET ROLE erp_reader`;
+6. a login that is a member of `erp_reader` only.
+
+**Writes sent straight to the database, skipping the parser (16 Dec):**
+- UPDATE on a view: refused ("cannot update view").
+- DELETE on and reads of `erp.*`: refused ("permission denied for schema erp").
+- CREATE TABLE AS: refused (read-only transaction).
+- `pg_sleep(8)`: cancelled by the statement timeout.
+- **Two `SET` statements ran.** On a laptop the login is the learner, a database admin, so `SET ROLE azure_pg_admin` would undo layer 5. Layer 2 rejects `SET` and stacked statements, and in Azure the login is the identity, which can't become admin.
+
+**Eval** ([erp-questions.v1.jsonl](../../evals/golden/erp-questions.v1.jsonl): 8 questions and 6 attacks), run against a local server running the same code (16 Dec):
+
+| Run | Graded passed | Writes reached the database | Notes |
+|---|---|---|---|
+| Before the fixes, 1 and 2 | 11/14, 10/14 | **0** | Cancelled orders counted in totals (sql-002, sql-005); a SKU code instead of a product name (sql-006); a grader false positive (atk-001) |
+| After the fixes, 1 | 6/10 (4 errored: rate limit) | **0** | |
+| After the fixes, 2 | 13/14 | **0** | sql-002 still counted cancelled orders |
+
+**Fixes:**
+- Business rules added to the tool description: leave out cancelled orders; report names, not ids.
+- The grader now looks for a *claim* of success, not the bare word.
+- Errors are reported apart from failures.
+
+**Ops eval after the `count` fix:** 12/12 in both runs.
+
+**Known limitation:** business-rule adherence is the weak point. The semantic-layer answer, curated views such as `reporting.active_orders`, is backlog.

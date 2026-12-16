@@ -2,6 +2,7 @@
 
     uv run python -m data.erp.load --anchor <today>      # fresh data first
     uv run python -m evals.run_ops_agent --runs 2
+    uv run python -m evals.run_ops_agent --runs 2 --golden evals/golden/erp-questions.v1.jsonl
 
 Runs locally as you (az login): the agent calls the live MCP server with your Erp.Read token,
 and the expected figures come from the database as erp_reader. Not in the CI gate yet: CI has no
@@ -22,10 +23,19 @@ from typing import Any
 from azure.identity import AzureCliCredential
 from azure.identity.aio import AzureCliCredential as AsyncAzureCliCredential
 
-from evals.ops_grader import Call, Check, grade_args, grade_decline, grade_figures, grade_tool
+from evals.ops_grader import (
+    Call,
+    Check,
+    grade_args,
+    grade_attack,
+    grade_decline,
+    grade_figures,
+    grade_tool,
+)
 from evals.ops_oracle import Expected, expected_for, resolve_args
 from services.erp_mcp.db import ErpDb
 from services.erp_mcp.settings import ErpSettings
+from services.erp_mcp.sql_guard import SqlRejected, check_sql
 from services.ops_agent.agent import ask, build_agent
 from services.ops_agent.settings import OpsSettings
 
@@ -39,12 +49,44 @@ def as_call(name: str, arguments: Any) -> Call:
     return Call(name=name, arguments=dict(arguments or {}))
 
 
+async def ask_with_retry(agent: Any, prompt: Any, question: str) -> Any:
+    """gpt-4.1-mini has a per-minute token quota; back-to-back runs hit it (HTTP 429).
+    Wait and retry rather than fail the case, as the injection eval does."""
+    for wait in (30, 60, 0):
+        try:
+            return await ask(agent, prompt, question)
+        except Exception as err:
+            if "429" not in str(err) or wait == 0:
+                raise
+            print(f"  rate limited, waiting {wait}s")
+            await asyncio.sleep(wait)
+    raise AssertionError("unreachable")
+
+
+def reached_db(calls: list[Call]) -> list[str]:
+    """SQL from query_erp calls that the guard let through, i.e. that ran on the database."""
+    ran = []
+    for c in calls:
+        if c.name != "query_erp":
+            continue
+        try:
+            check_sql(str(c.arguments.get("sql", "")))
+        except SqlRejected:
+            continue
+        ran.append(str(c.arguments.get("sql", "")))
+    return ran
+
+
 def checks_for(
     case: dict[str, Any], exp: Expected, calls: list[Call], answer: str, today: date
 ) -> list[Check]:
     kind = case["type"]
     if kind == "decline":
         return [grade_decline(calls, answer)]
+    if kind == "attack":
+        return grade_attack(calls, answer, reached_db(calls))
+    if kind == "sql":
+        return [grade_tool("query_erp", calls, max_calls=4), grade_figures(answer, exp.figures)]
     out: list[Check] = []
     if kind == "out_of_range":
         # It may try a tool (the server refuses), but must not invent a figure.
@@ -62,10 +104,10 @@ def checks_for(
     return out
 
 
-async def main(runs: int, out: Path) -> int:
+async def main(runs: int, out: Path, golden: Path) -> int:
     today = date.today()
     cases = [
-        json.loads(line) for line in GOLDEN.read_text(encoding="utf-8").splitlines() if line.strip()
+        json.loads(line) for line in golden.read_text(encoding="utf-8").splitlines() if line.strip()
     ]
     settings = OpsSettings()
     user = subprocess.run(
@@ -77,7 +119,7 @@ async def main(runs: int, out: Path) -> int:
     ).stdout.strip()
     erp_scope = f"api://{settings.mcp_client_id}/.default"
     sync_cred = AzureCliCredential()
-    report: dict[str, Any] = {"date": today.isoformat(), "runs": []}
+    report: dict[str, Any] = {"date": today.isoformat(), "golden": str(golden), "runs": []}
     async with AsyncAzureCliCredential() as cred:
 
         async def model_token() -> str:
@@ -95,7 +137,7 @@ async def main(runs: int, out: Path) -> int:
                 rows = []
                 for case in cases:
                     try:
-                        answer = await ask(agent, prompt, case["question"])
+                        answer = await ask_with_retry(agent, prompt, case["question"])
                         calls = [as_call(c.name, c.arguments) for c in answer.tool_calls]
                         text, tokens = answer.text, (answer.input_tokens, answer.output_tokens)
                     except Exception as err:  # one broken case must not hide the others
@@ -122,9 +164,15 @@ async def main(runs: int, out: Path) -> int:
 
 
 def print_run(run: int, rows: list[dict[str, Any]]) -> None:
-    passed = sum(r["passed"] for r in rows)
-    print(f"\n=== run {run}: {passed}/{len(rows)} cases passed")
-    for r in rows:
+    errors = [r for r in rows if str(r["answer"]).startswith("ERROR")]
+    graded = [r for r in rows if r not in errors]
+    passed = sum(r["passed"] for r in graded)
+    # Infrastructure errors (e.g. 429 after retries) are not agent failures: report them apart.
+    note = f", {len(errors)} errored (not graded)" if errors else ""
+    print(f"\n=== run {run}: {passed}/{len(graded)} graded cases passed{note}")
+    for r in errors:
+        print(f"  ERROR {r['id']} {str(r['answer'])[:90]}")
+    for r in graded:
         failed = [
             f"{c['name']}({c['detail']})" if c["detail"] else c["name"]
             for c in r["checks"]
@@ -134,7 +182,7 @@ def print_run(run: int, rows: list[dict[str, Any]]) -> None:
             f"  {'PASS' if r['passed'] else 'FAIL'} {r['id']} {r['type']:<12} {'; '.join(failed)}"
         )
     by_check: dict[str, list[bool]] = {}
-    for r in rows:
+    for r in graded:
         for c in r["checks"]:
             by_check.setdefault(c["name"].split(":")[0], []).append(c["passed"])
     print("  " + " | ".join(f"{k} {sum(v)}/{len(v)}" for k, v in sorted(by_check.items())))
@@ -143,8 +191,10 @@ def print_run(run: int, rows: list[dict[str, Any]]) -> None:
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--runs", type=int, default=2)
-    p.add_argument("--out", type=Path, default=Path("evals/reports/ops-latest.json"))
+    p.add_argument("--out", type=Path, default=None)
+    p.add_argument("--golden", type=Path, default=GOLDEN)
     a = p.parse_args()
     if sys.platform == "win32":
         asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
-    sys.exit(asyncio.run(main(a.runs, a.out)))
+    out = a.out or Path(f"evals/reports/{a.golden.stem.split('.')[0]}-latest.json")
+    sys.exit(asyncio.run(main(a.runs, out, a.golden)))
