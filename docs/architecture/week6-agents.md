@@ -172,3 +172,13 @@ Run it yourself: `uv run python -m services.ops_agent.cli "your question"`.
 
 Setup notes: Agent Framework MCP tools need `tenacity` installed (not pulled in automatically).
 `AzureCliCredential` needs `api://<app>/.default`, not `/Erp.Read`.
+
+**Prompt v1 check, 16 Dec, 10 questions.** Right tool, dates and figures on all 10. It declined the
+cancel request with no tool call, and explained the 56-day limit for January without calling a tool.
+Open points, which the eval set should measure: it doesn't always offer the other meaning of an
+ambiguous question; one future window was labelled a day short; the empty-list reply is untested.
+
+**Synthetic data goes stale.** The ERP data stops on its anchor date, so a day later every
+undelivered order counts as late. Reload at the start of each session:
+`uv run python -m data.erp.load --anchor <today>`. The agent's eval set must compute its expected
+figures from the database at run time, never from fixed numbers.

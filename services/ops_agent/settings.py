@@ -18,4 +18,6 @@ class OpsSettings(BaseSettings):
     # Loop limits: an agent that keeps calling tools is a cost and latency bug.
     max_tool_calls: int = 6
     max_seconds: float = 60
-    tool_timeout_seconds: int = 15
+    # 45 s, not 15: the MCP server scales to zero and its cold start took longer than 15 s
+    # (16 Dec). Keeping one replica warm would cost money; waiting costs nothing.
+    tool_timeout_seconds: int = 45
