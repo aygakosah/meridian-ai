@@ -1,5 +1,20 @@
 # Progress
-Current week: 6 IN PROGRESS (tool-calling agents) | steps 1-2b done (ERP DB, MCP server live at ca-erp-mcp-dev, PRs #45-#47 merged); step 3 ops agent built on branch feat/week6-ops-agent (local, not pushed); next: learner writes agents/prompts/ops-agent.system.v1.md, then agent eval set | DB STOPPED 15 Dec (auto-starts after 7 days) | Phase: 1 – Foundations | Mode: teach (fast on fundamentals)
+Current week: 6 DONE (v0.6.0, 16 Dec) except the learner-owned AI-103 practice assessment (decision gate) | next: learner reads docs/learning/week-6-explained.md, takes the AI-103 practice assessment, then Week 7 | DB: stop when idle (auto-starts after 7 days) | Phase: 1 – Foundations | Mode: teach (fast on fundamentals)
+
+## Week 6 (11–17 Jan, started early 14 Dec): tool-calling agents on ERP data. DONE (v0.6.0, 16 Dec), AI-103 gate owed
+Cert link: AI-103 agent development (tools, function calling, agent identity and security). Plan and results: `docs/architecture/week6-agents.md`; decisions: ADR-004; learning guide: `docs/learning/week-6-explained.md`.
+- [x] Step 1: synthetic ERP in Postgres Flexible B1ms (Entra only), seeded generator, `reporting` views, `erp_reader` (PR #45) (14 Dec)
+- [x] Step 2: ERP MCP server, MCP SDK 2.3.0: 3 fixed tools, input checks, bound SQL, `SET ROLE erp_reader`, read-only + 5 s timeout, audit line per call, Entra `Erp.Read` (PR #46). Tool descriptions: **learner v1** (right shape; Tool 3 couldn't group by carrier/supplier), Claude rewrote at the learner's request (15 Dec)
+- [x] Step 2b: deployed (`erp-mcp.tf`, 9 resources, £0 idle; identity DB login via `grant_app.py`); live: 3 refusals incl. wrong audience, real calls 81–103 ms, audit by user oid (PR #47) (15 Dec)
+- [x] Step 3: ops agent on Agent Framework 1.27 (limits in code, user token per request). Prompt: **learner v1** (6 sections; "this week" backwards for future questions; outcomes lumped; decline sent Tom to himself); Claude revised at the learner's request (PR #48) (16 Dec)
+- [x] Ops agent eval: 12 cases, run-time oracle, deterministic graders (written by Claude at the learner's request). 12/12, 11/12 (real miscount 10 vs 9) → tool returns `count` → **12/12, 12/12** (PR #49 + #50) (16 Dec)
+- [x] Step 4: text-to-SQL `query_erp(sql)` with 6 layers (sqlglot guard, LIMIT, read-only, timeout, role, identity). 25 attack unit tests; writes past the parser refused by the DB (SET ran on admin login: documented). Eval 8 Qs + 6 attacks: **0 writes reached the DB in every run**; best run 13/14; business rules (cancelled orders) are the weak point (PR #50) (16 Dec)
+- [x] Step 5: ADR-004 agent tool security (Claude at the learner's request) (16 Dec)
+- [ ] Step 6: **AI-103 official practice assessment** → ≥ 75% sit in Week 7, else move to Week 8–9. Learner only
+- [x] Quiz: ERP MCP server 2.75/3 (15 Dec)
+- Findings: CI credential chain stopped at managed identity (pinned AzureCliCredential); learner IP changes daily (tfvars); pgaadauth only in `postgres` DB; MCP server cold start > 15 s (timeout 45 s); synthetic data stale after its anchor date (reload each session); gpt-4.1-mini 429s on back-to-back evals; ret-023 flaky in the knowledge gate (cites unrelated docs on a restricted question)
+- [ ] Backlog (Week 7+): agent evals in CI (CI identity with Erp.Read + DB login); deploy the agent (OBO to MCP); planted injection in ERP data; semantic layer for business rules (`reporting.active_orders`); schema-rejected calls into the audit log; ret-023 prompt fix; script to refresh the firewall IP; Helen part 2 (audit retention, wording, group admins); Tom demo of the ops agent
+- Pattern to watch: this week the learner asked Claude to write the tool descriptions (after a v1), prompt revisions (after a v1), graders, SQL tool prompt and ADR-004. First drafts had the right structure. Before Gate 2, the learner rewrites one grader and one tool description unaided (reading plan step 8)
 
 ## Week 5 (4–10 Jan, started early 10 Dec): RAG II, permissions + sign-in + agentic RAG. DONE (v0.5.0, 12 Dec)
 - [x] Spike: AI Search native document-level access works on the Free tier (fails closed, trims to groups, filters can't widen, elevated read is the bypass) → `docs/architecture/week5-permissions.md` (10 Dec)
