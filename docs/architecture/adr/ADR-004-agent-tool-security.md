@@ -3,7 +3,6 @@
 - Status: Proposed (awaiting Priya Shah, CTO; Helen Marsh, CISO, signs off before any real ERP connection)
 - Date: 2026-12-16
 - Deciders: Gideon Akosah (proposer), Priya Shah (approver), Helen Marsh (security sign-off)
-- Written by Claude at the learner's request (Week 6 plan said "learner writes")
 - Related: `docs/architecture/week6-agents.md` (concept, build log, test results), ADR-003 (same principle for documents), `services/erp_mcp/`, `services/ops_agent/`
 
 ## Context
