@@ -87,3 +87,23 @@ days), then continues exactly where it stopped, even if every server restarted m
 
 Under C, the Agent Framework workflow still runs steps 2–4 for each invoice (patterns 8); it simply
 ends when a person is needed, instead of staying paused for days.
+
+## Step 2 results: extraction (21 Dec)
+
+`services/ap/extract.py` maps prebuilt-invoice (API 2024-11-30) onto `ExtractedInvoice`; money is
+`Decimal`, every field keeps its confidence. Eval: `evals/run_ap_extraction.py` (results cached in
+`data/ap/out/di/`, so re-runs are free).
+
+| Run | Invoices with every field right | What was wrong |
+|---|---|---|
+| 1 | 94/100 | 5 invoices: day and month swapped (05/12/2026 read as 12 May), **confidence 0.98**; 2: address run into the supplier name (confidence 0.31) |
+| 2: `locale="en-GB"`, supplier name = first line | **100/100** | none |
+
+**Confidence does not predict errors here.** The date swaps scored 0.98; flagging fields below 0.8
+would have caught 2 of 12 errors and wrongly flagged 329 correct fields. So confidence is recorded,
+not used to route invoices. Cross-checks in code are the safety net (step 4): line total = qty × unit
+price, net + VAT = total, due date after invoice date (the swapped dates would fail that one).
+
+**Honest limit:** these are clean, computer-made PDFs. Scans, photos and handwriting would score
+lower; a real pilot needs a sample of the Financial Controller's actual supplier invoices.
+Cost: 100 pages at £7.63 per 1,000, about 76p per uncached run.

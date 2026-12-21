@@ -4,7 +4,7 @@ Current week: 7 IN PROGRESS (AP automation, started 21 Dec) | learner prepares A
 ## Week 7 (18–24 Jan, started early 21 Dec): AP automation, patterns 8 + 9. IN PROGRESS
 Plan: docs/architecture/week7-ap.md. Decision (learner, 21 Dec): approvals as **state in Postgres + Service Bus** (option C), not AF checkpoints or Durable Functions.
 - [x] Step 1: seeded synthetic invoices (data/ap/): 100 one-page PDFs, 2 layouts, 214 AP POs loaded with the ERP (new `received_qty` column), ground_truth.jsonl. Planted: price_over 6, price_rounding 4, qty_over_received 5, not_received 4, unknown_po 3, missing_po_ref 5, duplicate 3, arithmetic 2; 68 clean (11 over £5k)
-- [ ] Step 2: extraction (prebuilt-invoice) + field-accuracy eval
+- [x] Step 2: extraction (prebuilt-invoice) + field-accuracy eval: 94/100 → **100/100** after `locale="en-GB"` (5 dates read US-style at 0.98 confidence) and first-line supplier name. Confidence does not predict errors (0.8 cut-off: 2/12 caught, 329 false alarms), so not used for routing
 - [ ] Step 3: `/stakeholder` Financial Controller: tolerances, approval rules, what a good exception note says
 - [ ] Step 4: matching rules + orchestrator-workers (learner: description-matching prompt)
 - [ ] Step 5: exception notes, evaluator-optimizer (learner: writer + evaluator prompts)
