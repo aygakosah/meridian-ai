@@ -1,0 +1,89 @@
+# Week 7: Accounts payable automation (patterns 8 and 9)
+
+Status: plan, 21 Dec 2026. Business owner: the Financial Controller (Priya's canon). End users: the AP clerks.
+
+## Why
+
+Meridian's AP clerks key supplier invoices into the ERP by hand and check each one against the purchase
+order (PO) and what the warehouse actually received. Most invoices are routine; the clerks' time goes on
+the few that are not (wrong price, short delivery, no PO number, a duplicate). The business case is
+**straight-through processing (STP)**: routine invoices post without a person touching them, and people
+spend their time on exceptions, with a clear note saying what is wrong. Large invoices (over £5,000)
+always need a person's approval, which can take days, so the workflow must survive restarts while it
+waits. Roles: AI engineer (extraction, agents, evals), FDE (runbook, exception UX), architect (durable
+design, idempotency), PM (ROI model, STP rate as the success metric).
+
+## Concept
+
+```
+ invoice PDF
+     │
+     ▼
+ 1 Extract ── Document Intelligence prebuilt-invoice → Invoice (Pydantic), per-field confidence
+     │
+     ▼
+ 2 Orchestrator ── splits the invoice into lines ──► workers, one per line, in parallel
+     │                                               (match line → PO: price, qty, received?)
+     │◄────────────── line results ──────────────────┘
+     ▼
+ 3 Decide (code, not the model): every line matches and total ≤ £5,000 ─► POST
+     │ exception                                     total > £5,000 ─► AWAIT APPROVAL
+     ▼
+ 4 Evaluator-optimizer: a writer drafts the exception note for the clerk; an evaluator checks it
+     (correct figures, says what to do); rewrite until it passes, at most 3 rounds
+     ▼
+ 5 Human in the loop: clerk/approver approves or rejects; state lives in Postgres, so a wait of
+     days survives restarts
+     ▼
+ 6 Post to ERP: idempotent (one posting per supplier + invoice number, however often it is retried)
+
+ Between stages: Service Bus queues; a message that fails 5 times goes to the dead-letter queue (DLQ)
+```
+
+**Pattern 8, orchestrator-workers:** one coordinator splits a job into independent pieces, workers do
+them in parallel, the coordinator combines the results. Here: one worker per invoice line. Most lines are
+matched by code (the line carries a PO number); a model is used only when a line has no PO reference and
+must be matched by its description.
+
+**Pattern 8, evaluator-optimizer:** one model writes, another checks against a rubric and sends it back
+with feedback; loop with a hard limit. Here: the exception note a clerk will act on.
+
+**Pattern 9, human-in-the-loop durable workflow:** the process stops, waits for a person (minutes or
+days), then continues exactly where it stopped, even if every server restarted meanwhile.
+
+**The rule that matters most: the model never decides whether money moves.** Matching, tolerances, the
+£5,000 threshold and posting are code. Models extract text and write notes.
+
+## Plan
+
+| Step | What | Who writes the core |
+|---|---|---|
+| 1 | Synthetic invoices: seeded PDFs from received POs, multi-line, with planted exceptions and a ground-truth file | I build (data) |
+| 2 | Extraction with prebuilt-invoice; field-accuracy eval against ground truth | I build plumbing; learner reviews the eval |
+| 3 | `/stakeholder` with the Financial Controller: tolerances, approval rules, what a good exception note says | learner |
+| 4 | Matching rules (code + tests) from step 3; orchestrator-workers | learner writes the description-matching prompt |
+| 5 | Exception notes: writer + evaluator prompts | **learner writes both prompts** |
+| 6 | Durable approval > £5,000, Service Bus + DLQ, idempotent posting | I build infra; learner reviews |
+| 7 | 100-invoice run: STP rate, extraction accuracy, cost per invoice; ROI model, runbook, exception UX notes | learner writes the ROI model and UX notes |
+
+**Done when:** 100 synthetic invoices processed end to end with a measured STP rate (50 is fine).
+
+## Cost (UK South, Azure retail prices, 21 Dec 2026)
+
+| Resource | Price | Expected this week |
+|---|---|---|
+| Document Intelligence prebuilt (existing AI Services resource) | £7.63 per 1,000 pages | 100 one-page invoices ≈ 76p per full run |
+| Service Bus **Basic** namespace (queues + dead-lettering; no topics, no duplicate detection) | £0.038 per million operations, no fixed charge | well under 1p |
+| Model calls (gpt-4.1-mini) for notes and description matching | as Weeks 3–6 | a few pence per run |
+| Postgres (existing), Container Apps (scale to zero) | unchanged | unchanged |
+
+## Decision needed before step 6: where the paused workflow lives
+
+| Option | How the wait for approval works | For | Against |
+|---|---|---|---|
+| **A. Agent Framework workflow + checkpoints** | `ctx.request_info()` pauses; the checkpoint is saved; an approval resumes from it | Same framework as Week 6; built-in request/response | Checkpoints need durable storage we provide; "which invoices await approval?" means reading checkpoints, not a query |
+| **B. Azure Durable Functions** | the orchestrator waits for an external event, with a timer for escalation | The textbook pattern; timers and replay built in | A new compute platform (Functions) and programming model in one week |
+| **C. State in Postgres + Service Bus** (recommended) | the invoice row's status is `awaiting_approval`; approving it puts a "post" message on the queue | Simplest; every state is a SQL query, so audit and "what's waiting?" are free; restarts can't lose it | We write the state transitions ourselves (tests needed); escalation timers are a scheduled job |
+
+Under C, the Agent Framework workflow still runs steps 2–4 for each invoice (patterns 8); it simply
+ends when a person is needed, instead of staying paused for days.
