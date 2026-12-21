@@ -1,5 +1,16 @@
 # Progress
-Current week: 6 DONE (v0.6.0, 16 Dec) except the learner-owned AI-103 practice assessment (decision gate) | next: learner reads docs/learning/week-6-explained.md, takes the AI-103 practice assessment, then Week 7 | DB: stop when idle (auto-starts after 7 days) | Phase: 1 – Foundations | Mode: teach (fast on fundamentals)
+Current week: 7 IN PROGRESS (AP automation, started 21 Dec) | learner prepares AI-103 separately (practice assessment still owed) | DB: stop when idle (auto-starts after 7 days) | Phase: 2 – Agents and automation | Mode: teach
+
+## Week 7 (18–24 Jan, started early 21 Dec): AP automation, patterns 8 + 9. IN PROGRESS
+Plan: docs/architecture/week7-ap.md. Decision (learner, 21 Dec): approvals as **state in Postgres + Service Bus** (option C), not AF checkpoints or Durable Functions.
+- [x] Step 1: seeded synthetic invoices (data/ap/): 100 one-page PDFs, 2 layouts, 214 AP POs loaded with the ERP (new `received_qty` column), ground_truth.jsonl. Planted: price_over 6, price_rounding 4, qty_over_received 5, not_received 4, unknown_po 3, missing_po_ref 5, duplicate 3, arithmetic 2; 68 clean (11 over £5k)
+- [ ] Step 2: extraction (prebuilt-invoice) + field-accuracy eval
+- [ ] Step 3: `/stakeholder` Financial Controller: tolerances, approval rules, what a good exception note says
+- [ ] Step 4: matching rules + orchestrator-workers (learner: description-matching prompt)
+- [ ] Step 5: exception notes, evaluator-optimizer (learner: writer + evaluator prompts)
+- [ ] Step 6: approval > £5k, Service Bus + DLQ, idempotent posting
+- [ ] Step 7: 100-invoice run (STP rate, accuracy, cost per invoice); ROI model, runbook, exception UX notes (learner)
+- Owed (learner): AI-103 official practice assessment (prepared separately)
 
 ## Week 6 (11–17 Jan, started early 14 Dec): tool-calling agents on ERP data. DONE (v0.6.0, 16 Dec), AI-103 gate owed
 Cert link: AI-103 agent development (tools, function calling, agent identity and security). Plan and results: `docs/architecture/week6-agents.md`; decisions: ADR-004; learning guide: `docs/learning/week-6-explained.md`.

@@ -15,6 +15,7 @@ from pathlib import Path
 import psycopg
 from azure.identity import AzureCliCredential
 
+from data.ap.generate import generate_ap
 from data.erp.generate import generate
 
 HOST = "psql-meridian-dev-6600.postgres.database.azure.com"
@@ -56,6 +57,10 @@ def main() -> None:
         cur.execute((HERE / "roles.sql").read_text(encoding="utf-8"))
         for table in TABLES:
             rows = getattr(data, table)
+            if table == "purchase_orders":
+                # Ops POs are received in full; AP POs (Week 7) carry their own received quantity.
+                rows = [(*po, po[4] if po[6] else None) for po in rows]
+                rows += [po.erp_row() for po in generate_ap(a.anchor).purchase_orders]
             with cur.copy(f"COPY erp.{table} FROM STDIN") as cp:
                 for row in rows:
                     cp.write_row(row)

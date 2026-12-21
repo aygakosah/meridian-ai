@@ -37,7 +37,8 @@ CREATE TABLE erp.purchase_orders (
     sku            text NOT NULL REFERENCES erp.products,
     qty            integer NOT NULL,
     expected_date  date NOT NULL,          -- what the supplier promised (often "fiction", per Tom)
-    received_date  date                    -- NULL = not yet received
+    received_date  date,                   -- NULL = not yet received
+    received_qty   integer                 -- what the warehouse booked in; AP matches invoices to it
 );
 CREATE TABLE erp.orders (
     order_id       text PRIMARY KEY,       -- 'SO-100001'

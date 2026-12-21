@@ -37,3 +37,4 @@ evals/reports/gate/
 
 # Built synthetic documents (rebuild: uv run python -m data.generate.build_corpus)
 data/corpus/
+data/ap/out/
