@@ -1,6 +1,6 @@
 # Week 7: Accounts payable automation (patterns 8 and 9)
 
-Status: plan, 21 Dec 2026. Business owner: the Financial Controller (Priya's canon). End users: the AP clerks.
+Status: in progress, step 1 done 21 Dec 2026. Business owner: the Financial Controller (Priya's canon). End users: the AP clerks.
 
 ## Why
 
@@ -77,7 +77,7 @@ days), then continues exactly where it stopped, even if every server restarted m
 | Model calls (gpt-4.1-mini) for notes and description matching | as Weeks 3–6 | a few pence per run |
 | Postgres (existing), Container Apps (scale to zero) | unchanged | unchanged |
 
-## Decision needed before step 6: where the paused workflow lives
+## Decision (learner, 21 Dec): option C, state in Postgres + Service Bus
 
 | Option | How the wait for approval works | For | Against |
 |---|---|---|---|
