@@ -9,7 +9,7 @@ Plan: docs/architecture/week7-ap.md. Decision (learner, 21 Dec): approvals as **
 - [x] Step 4: matching rules + orchestrator-workers (22 Dec): 100/100 in the right place, STP 62%, 0 wrongly posted (also 0 in 4,000 invoices from other seeds). PO-suggestion prompt written by Claude at the learner's request: 14/14 golden and 24/24 catalogue, twice each, 0 wrong
 - [x] Step 5: exception notes, evaluator-optimizer (22 Dec): facts and sums in code, writer → code check → evaluator, max 3 drafts, template fallback. Evaluator 9/9 bad notes caught (twice; one-line baseline 6/9), writer 24/24 on the first draft. Both prompts by Claude at the learner's request
 - **Working mode changed (learner, 22 Dec): speed run.** Claude writes everything; the learner studies the end-of-week guides for the principles. From 1 Jan the learner also starts inference engineering / AI platform engineering
-- [ ] Step 6: approval > £5k, Service Bus + DLQ, idempotent posting
+- [x] Step 6: approval > £5k, Service Bus + DLQ, idempotent posting (22 Dec). Real Postgres in tests and CI (11/11 deliberate breaks caught); live on Azure 13/13 checks (62 straight through + 10 approved = 72 paid, no double payment). Approval API tested, not deployed
 - [ ] Step 7: 100-invoice run (STP rate, accuracy, cost per invoice); ROI model, runbook, exception UX notes (learner)
 - Owed (learner): AI-103 official practice assessment (prepared separately)
 
@@ -125,7 +125,21 @@ Cert link: AI-103 "Plan and manage an Azure AI solution".
 ## Done
 - 2026-12-02: Session 0 — level check, machine check, CLAUDE.md, PROGRESS.md, repo skeleton
 
-## Adjusted plan (from Session 0)
+## Shorter plan (learner, 22 Dec 2026): the current plan
+Why: the learner wants the foundations of agentic AI quickly, and starts inference engineering and AI platform engineering on 1 January. Claude writes everything; the learner studies the end-of-week guides and answers their "check yourself" questions out loud.
+
+| When | What | Patterns |
+|---|---|---|
+| By 31 Dec | Week 7: AP automation (steps 6–7, guide) | 8, 9 |
+| By 31 Dec | Week 8: multi-agent (sequential, concurrent, handoff), simple memory. **GATE 2** | 10, 11 |
+| By 31 Dec | Week 9: tracing, cost per task, prompt-injection tests, threat model | |
+| January, alongside inference | Week 11: canary releases, load test, rollback drill, staging → prod. **GATE 3** | |
+| January, alongside inference | Short autonomous late-shipment monitor with a kill switch | 13 |
+| January, alongside inference | Case study, CV bullets, demo script, teardown | |
+
+**Cut:** Copilot Studio and M365 agents (pattern 12), PR-review agent (14), governance pack, FDE speed run, AB-100. AI-103 is prepared separately. Dates are targets: about 15 hours of guides to read before January. The table below is the original plan, kept for reference.
+
+## Original adjusted plan (from Session 0, replaced 22 Dec)
 Learner profile: Python beginner, no API/Docker/CI/IaC experience, LLMs via chat only, some customer-facing experience, 15–20 h/week, UK + remote.
 
 **What changed vs MASTER_PROMPT and why**

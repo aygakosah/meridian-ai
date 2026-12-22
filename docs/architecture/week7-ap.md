@@ -258,3 +258,60 @@ instruction, and padding.
 
 **Open question for Ruth:** the deadline shown is the invoice's due date. She also asked for the payment
 run at risk, and we do not have the payment-run calendar.
+
+## Step 6 results: approval, queue and posting (22 Dec)
+
+```
+ intake ─► on hold / exception ─► checked again ─┐
+    │                                            ▼
+    ├─► awaiting approval ── approve ──► ready to post ─► outbox ─► Service Bus ─► worker ─► posted
+    │          └── reject ─► rejected         ▲                        │ 5 failures
+    └── matches, £5,000 or less ──────────────┘                        ▼
+                                                               dead-letter queue
+```
+
+| Piece | File | What it does |
+|---|---|---|
+| State, constraints, audit trail | `data/ap/schema.sql`, `roles.sql` | own schema `ap`, so reloading the ERP cannot wipe an approval |
+| Approval and posting rules | `services/ap/workflow.py` | intake, decide, escalate, post |
+| Postgres lookups | `services/ap/store.py` | the same answers as the in-memory versions, on all 100 invoices |
+| Queue and worker | `services/ap/queue.py`, `worker.py` | outbox, Service Bus, dead letters, replay |
+| Approval API | `services/ap/app.py` | see what waits for you, approve, reject |
+
+**Five ideas**
+1. **Waiting is a row, not a running program.** An approval can take days and survives any restart.
+2. **Idempotent posting.** A queue may deliver a message twice. `ap.postings` allows one payment per
+   supplier and invoice number, so a repeat does nothing.
+3. **Outbox.** "Approved" and "send a message" are saved together. A crash can repeat a message, which
+   is harmless, but cannot lose one.
+4. **Dead letters.** A message that can never work, or fails 5 times, is set aside with its reason and
+   can be replayed after the cause is fixed.
+5. **The database is the last guard.** It refuses to post an invoice over £5,000 with no approver,
+   whatever our code says. The service cannot edit the audit trail, undo a payment or add an approver.
+
+**Tests: real Postgres, in CI too.** Five copies arriving at once: one passes. Six deliveries of one
+message: one payment. Two people deciding at once: one decision. All 100 invoices from arrival to
+payment: 62 posted straight through, 10 after approval, none paid beyond what was received. Breaking
+11 safety rules one at a time: every break was caught.
+
+**Live test on Azure** (`python -m data.ap.live_check`, real Postgres and Service Bus): all 13 checks
+passed. 62 paid straight through and 10 after approval. A paid invoice's message sent three more times:
+no extra payment. A message for an unapproved invoice: dead-lettered with its reason, then replayed
+safely after approval. A worker that always breaks: Service Bus gave up after exactly 5 tries.
+
+**Only the live test showed this:** the first version opened a new Service Bus connection for every
+message, and the run timed out while sending 62 messages. Connections are now kept open and
+messages go in batches. A fake queue has no connection cost, so the unit tests could not see it.
+
+**Found on the way:** Postgres returned "6.000 already billed" where memory gave "6". Quantities are now
+formatted in one place.
+
+**Our choices, for Ruth to confirm**
+- An invoice covering two sites goes to the Financial Controller, not to a site manager.
+- A late CFO approval stays with the CFO, because it is above the Controller's £50,000 limit.
+- A rejected invoice gives its quantity back to the PO.
+
+**Not done yet**
+- The approval API is tested but not deployed. It needs an app registration with `Invoices.Approve`,
+  a screen, and a managed identity for the worker with rights on this one queue.
+- Reminders to approvers, and the clerk's buttons for exceptions.

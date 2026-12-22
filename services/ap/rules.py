@@ -42,6 +42,7 @@ class ApRules(BaseModel):
     approval_over: Decimal = Decimal("5000")
     controller_over: Decimal = Decimal("25000")
     cfo_over: Decimal = Decimal("50000")
+    approval_working_days: int = 3  # then it goes to the Financial Controller
 
     def price_limit(self, agreed_line_value: Decimal) -> Decimal:
         pct = agreed_line_value * self.price_tolerance_pct

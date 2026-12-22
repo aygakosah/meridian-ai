@@ -47,12 +47,9 @@ def connect(dbname: str = "erp") -> psycopg.Connection:
     return psycopg.connect(host=HOST, dbname=dbname, user=user, password=token, sslmode="require")
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--anchor", type=date.fromisoformat, default=date.today())
-    a = ap.parse_args()
-    data = generate(a.anchor)
-    with connect() as conn, conn.cursor() as cur:
+def load(conn: psycopg.Connection, anchor: date) -> None:
+    data = generate(anchor)
+    with conn.cursor() as cur:
         cur.execute((HERE / "schema.sql").read_text(encoding="utf-8"))
         cur.execute((HERE / "roles.sql").read_text(encoding="utf-8"))
         for table in TABLES:
@@ -60,13 +57,25 @@ def main() -> None:
             if table == "purchase_orders":
                 # Ops POs are received in full; AP POs (Week 7) carry their own received quantity.
                 rows = [(*po, po[4] if po[6] else None, BUYERS[po[1]]) for po in rows]
-                rows += [po.erp_row() for po in generate_ap(a.anchor).purchase_orders]
+                rows += [po.erp_row() for po in generate_ap(anchor).purchase_orders]
             with cur.copy(f"COPY erp.{table} FROM STDIN") as cp:
                 for row in rows:
                     cp.write_row(row)
             print(f"{table:16} {len(rows):6}")
+        # AP state lives in its own schema and is kept. Its read access to `erp` has to be granted
+        # again, because schema.sql dropped the tables it was on.
+        for name in ("schema.sql", "roles.sql"):
+            cur.execute((HERE.parent / "ap" / name).read_text(encoding="utf-8"))
         cur.execute("ANALYZE")
-    print(f"loaded, anchor date {a.anchor}")
+    print(f"loaded, anchor date {anchor}")
+
+
+def main() -> None:
+    p = argparse.ArgumentParser()
+    p.add_argument("--anchor", type=date.fromisoformat, default=date.today())
+    a = p.parse_args()
+    with connect() as conn:
+        load(conn, a.anchor)
 
 
 if __name__ == "__main__":

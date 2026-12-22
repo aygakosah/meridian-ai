@@ -25,6 +25,11 @@ PENNY = Decimal("0.01")
 Suggester = Callable[[str, Sequence[PoRecord]], Awaitable[Suggestion]]
 
 
+def plain(qty: Decimal | int | str) -> str:
+    """6, 6.0 and 6.000 are the same quantity, and a clerk should see "6" wherever it came from."""
+    return f"{Decimal(qty).normalize():f}"
+
+
 class Outcome(StrEnum):
     POST = "post"  # everything matches: nobody needed
     APPROVE = "approve"  # everything matches, but the amount needs a person's approval
@@ -160,15 +165,15 @@ def check_po_line(
             Finding(
                 Code.OVER_BILLED,
                 n,
-                f"billed {line.qty}, received {po.received_qty}"
-                + (f", {already_billed} already billed" if already_billed else ""),
+                f"billed {plain(line.qty)}, received {po.received_qty}"
+                + (f", {plain(already_billed)} already billed" if already_billed else ""),
                 "warehouse" if not already_billed else "clerk",
                 po,
                 (
-                    ("billed", str(line.qty)),
+                    ("billed", plain(line.qty)),
                     ("received", str(po.received_qty)),
-                    ("already_billed", str(already_billed)),
-                    ("over_by", str(line.qty - left)),
+                    ("already_billed", plain(already_billed)),
+                    ("over_by", plain(line.qty - left)),
                 ),
             )
         )
