@@ -141,7 +141,7 @@ about £9,000 a year; month-end overtime about 40 h a month (timesheets).
 **Not accepted:** real supplier invoices. Synthetic data only, and Helen's condition 3 says no supplier
 PDFs without her review. The real-invoice pilot needs her sign-off and a data-sharing note first.
 
-## Step 4: matching (22 Dec; the PO-suggestion prompt is still to be written)
+## Step 4 results: matching (22 Dec)
 
 | Piece | File | What it does |
 |---|---|---|
@@ -162,6 +162,25 @@ and boundary (`tests/unit/test_ap_matching.py`), and 4,000 invoices from 40 othe
 posted there: 0. But 57 of 2,880 good invoices (2%) were flagged as possible duplicates, because
 genuine repeat orders can have the same amount. That is Ruth's 30-day rule working as stated. Our
 catalogue is tiny, so the real rate is unknown.
+
+**PO suggestion** (`agents/prompts/po-suggest.system.v1.md`, gpt-4.1-mini). Bar: two runs with no wrong
+match and at least 12 of 14 right.
+
+| Check | Result |
+|---|---|
+| 14 golden cases (look-alikes, two that fit, none that fit, an injected instruction) | 14/14, twice |
+| Every catalogue product in the supplier's wording, against that supplier's whole range | 24/24, twice |
+| The 5 real cases in the 100 invoices, as extracted (`run_ap_matching --suggest`) | 4 right, 1 "several", 0 wrong |
+
+The "several" (INV-0049) is correct: two unbilled POs have the same product and quantity, so under
+Ruth's rule the supplier reissues. Cost: about $0.0005 per line.
+
+*Weaker evidence than it looks:* Claude wrote the prompt, the golden cases and the supplier wording,
+and the catalogue has 24 products. A real supplier's wording is the test that counts. A unit test
+stops golden cases being copied into the prompt.
+
+**When the model is down** (rate limit, outage, content filter) the line goes to a clerk with no
+suggestion. The invoice is not failed, and the supplier is not asked to reissue it.
 
 **Decisions**
 - **Plain `asyncio.gather`, not an Agent Framework workflow** (a change from the plan). Every step is

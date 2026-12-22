@@ -302,6 +302,18 @@ def test_code_decides_from_the_models_answer(
     assert (s.status, s.po_id) == (status, chosen)
 
 
+@pytest.mark.parametrize(
+    ("status", "owner"),
+    [("one", "clerk"), ("none", "supplier"), ("several", "supplier"), ("unavailable", "clerk")],
+)
+def test_a_model_outage_is_not_blamed_on_the_supplier(status: Any, owner: str) -> None:
+    async def fixed(_: str, cands: Any) -> Suggestion:
+        return Suggestion(status, "PO-500001" if status == "one" else None, (), "r")
+
+    d = check(invoice(line(ref=None)), po(), suggester=fixed)
+    assert (d.outcome, d.findings[0].owner) == (Outcome.EXCEPTION, owner)
+
+
 # --- the whole set, on data the rules were not written against ------------------------------
 
 

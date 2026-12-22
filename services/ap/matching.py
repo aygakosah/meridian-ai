@@ -227,7 +227,9 @@ async def _worker(
             suggestion = await suggester(line.description, cands)
         found = suggestion.po_id if suggestion else None
         detail = f"no PO number; suggested {found}" if found else "no PO number, and no clear match"
-        owner = "clerk" if found or suggester is None else "supplier"
+        # Only a real "nothing fits" or "several fit" sends it back to the supplier to reissue.
+        asked = suggestion is not None and suggestion.status in ("none", "several")
+        owner = "supplier" if asked else "clerk"
         return [Finding(Code.NO_PO_NUMBER, n, detail, owner, suggestion=suggestion)]
     po = await erp.po(line.po_ref)
     if po is None:

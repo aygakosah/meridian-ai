@@ -18,7 +18,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from services.ap.erp import PoRecord
-from services.knowledge.llm import ChatClient
+from services.knowledge.llm import ChatClient, ModelOutputError, ModelUnavailableError
 from services.knowledge.prompts import Prompt
 
 
@@ -33,7 +33,7 @@ class SameProduct(BaseModel):
 
 @dataclass(frozen=True)
 class Suggestion:
-    status: Literal["one", "none", "several"]
+    status: Literal["one", "none", "several", "unavailable"]
     po_id: str | None
     considered: tuple[str, ...]
     reason: str
@@ -65,10 +65,16 @@ async def suggest_po(
 ) -> Suggestion:
     if not cands:
         return Suggestion("none", None, (), "No received, unbilled PO has this quantity.")
-    result = await client.parse(
-        system=prompt.text,
-        user=user_message(description, cands),
-        schema=SameProduct,
-        deployment=deployment,
-    )
+    try:
+        result = await client.parse(
+            system=prompt.text,
+            user=user_message(description, cands),
+            schema=SameProduct,
+            deployment=deployment,
+        )
+    except (ModelUnavailableError, ModelOutputError) as err:
+        # Rate limit, outage or content filter. A suggestion is a help, not a requirement: the
+        # line goes to a clerk either way, so the invoice must not fail because of it.
+        reason = f"No suggestion: the model was unavailable ({type(err).__name__})."
+        return Suggestion("unavailable", None, tuple(c.po_id for c in cands), reason)
     return decide(result.value, cands)
