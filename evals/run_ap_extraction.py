@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import hashlib
 import json
 from datetime import date
 from decimal import Decimal
@@ -68,13 +69,15 @@ async def extract_all(
 
     async def one(client: DocumentIntelligenceClient, inv_id: str) -> tuple[str, ExtractedInvoice]:
         nonlocal calls
-        path = cache / f"{inv_id}.json"
+        pdf = (OUT / "invoices" / f"{inv_id}.pdf").read_bytes()
+        # Named by content: regenerate an invoice and its old result can't be reused by mistake.
+        path = cache / f"{inv_id}-{hashlib.sha256(pdf).hexdigest()[:12]}.json"
         if path.exists() and not refresh:
             return inv_id, from_result(
                 result_from_json(json.loads(path.read_text(encoding="utf-8")))
             )
         async with gate:
-            result = await analyse(client, (OUT / "invoices" / f"{inv_id}.pdf").read_bytes())
+            result = await analyse(client, pdf)
         calls += 1
         path.write_text(json.dumps(result.as_dict()), encoding="utf-8")
         return inv_id, from_result(result)
