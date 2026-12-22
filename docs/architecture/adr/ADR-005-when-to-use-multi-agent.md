@@ -22,9 +22,9 @@ When a delivery is late, Tom's team briefs a coordinator, decides how to fix eac
 | B. Sequential: analyst, planner, writer | 23 of 30 | 6.2 | 0.0036 | 16 |
 | C. Concurrent: all at once | 5 of 31 | 6.4 | 0.0026 | 8 |
 | D. Handoff: a model picks who is next | 19 of 30 | 12.8 | 0.0056 | 24 |
-| **E. Code decides, one agent writes** | **31 of 31** | **2.1** | **0.0015** | **4** |
+| **E. Code decides, one agent writes** | **29 of 31** | **2.1** | **0.0015** | **4** |
 
-Runs that ended in a network timeout are left out (7 of 160, spread over all five).
+Runs that ended in a network timeout are left out (7 of 160, spread over all five). **Corrected 22 Dec:** E was first published as 31 of 31. The grader had missed two briefs that named ordinary orders as key accounts. Overall, A and E are too close to call on this many cases. E still has every plan right (A: 27 of 31) at under half the cost and time, and those are the reasons for choosing it.
 
 ## Decision
 **E for late deliveries.** Code shares out the stock by Tom's rules. One agent writes the brief and the messages. A coordinator approves.
@@ -47,7 +47,7 @@ Good reasons to split are **permissions** (the agent that reads outsiders' text 
 
 ## Consequences
 **Good**
-- Right most often, cheapest and fastest. The plan can be read, tested and explained.
+- Every plan right, and the cheapest and fastest. The plan can be read, tested and explained.
 - The supplier's email cannot change the plan, because no model makes it. With our first prompt, a hidden instruction steered the sequential team in 6 of 6 runs.
 
 **Bad / risks**

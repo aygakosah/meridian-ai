@@ -11,6 +11,7 @@ Guardrails here, in code (the prompt is the learner's):
 The MCP server sees the USER's token, so its audit log records who asked, not the agent.
 """
 
+import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import date
@@ -19,8 +20,12 @@ from typing import Any
 from agent_framework import Agent, FunctionInvocationConfiguration, MCPStreamableHTTPTool
 from agent_framework.openai import OpenAIChatCompletionClient
 
+from services import telemetry
+from services.erp_mcp.outside_text import has_contact_details
 from services.knowledge.prompts import Prompt, load_prompt
 from services.ops_agent.settings import OpsSettings
+
+logger = logging.getLogger("ops_agent")
 
 ALLOWED_TOOLS = ("get_order", "list_at_risk_orders", "get_delivery_performance", "query_erp")
 
@@ -57,6 +62,33 @@ def bearer_headers(user_erp_token: TokenFn) -> Callable[[dict[str, Any]], dict[s
     return provide
 
 
+def make_agent(
+    settings: OpsSettings,
+    model_token: ModelTokenFn,
+    prompt: Prompt,
+    tools: Any,
+    today: date | None = None,
+) -> Agent:
+    """The agent and its limits, for whichever tools. The red-team eval passes poisoned ones."""
+    client = OpenAIChatCompletionClient(
+        model=settings.deployment,
+        base_url=settings.azure_endpoint.rstrip("/") + "/openai/v1/",  # same route as Week 3
+        api_key=model_token,  # an Entra token, not a key: nothing secret is stored
+        function_invocation_configuration=FunctionInvocationConfiguration(
+            max_function_calls=settings.max_tool_calls,
+            max_duration_seconds=settings.max_seconds,
+            terminate_on_unknown_calls=True,
+            include_detailed_errors=False,
+        ),
+    )
+    return Agent(
+        client=client,
+        name="ops-analyst",
+        instructions=instructions(prompt, today or date.today()),
+        tools=tools,
+    )
+
+
 def build_agent(
     settings: OpsSettings,
     model_token: ModelTokenFn,
@@ -73,24 +105,7 @@ def build_agent(
         request_timeout=settings.tool_timeout_seconds,
         load_prompts=False,
     )
-    client = OpenAIChatCompletionClient(
-        model=settings.deployment,
-        base_url=settings.azure_endpoint.rstrip("/") + "/openai/v1/",  # same route as Week 3
-        api_key=model_token,  # an Entra token, not a key: nothing secret is stored
-        function_invocation_configuration=FunctionInvocationConfiguration(
-            max_function_calls=settings.max_tool_calls,
-            max_duration_seconds=settings.max_seconds,
-            terminate_on_unknown_calls=True,
-            include_detailed_errors=False,
-        ),
-    )
-    agent = Agent(
-        client=client,
-        name="ops-analyst",
-        instructions=instructions(prompt, today or date.today()),
-        tools=erp,
-    )
-    return agent, erp, prompt
+    return make_agent(settings, model_token, prompt, erp, today), erp, prompt
 
 
 def tool_calls(response: Any) -> list[ToolCall]:
@@ -102,13 +117,28 @@ def tool_calls(response: Any) -> list[ToolCall]:
     return calls
 
 
-async def ask(agent: Agent, prompt: Prompt, question: str) -> OpsAnswer:
-    response = await agent.run(question)
+WITHHELD = (
+    "I found the record, but it contains text that isn't order data, so I haven't repeated it. "
+    "Please open the order in the ERP, and tell the ERP team."
+)
+
+
+async def ask(agent: Agent, prompt: Prompt, question: str, check: bool = True) -> OpsAnswer:
+    """`check` is only switched off by the red-team eval, to measure what the check adds."""
+    with telemetry.task("ops_question") as t:
+        telemetry.used_prompt(prompt.label)
+        response = await agent.run(question)
+        calls = tool_calls(response)
+        t.outcome = "ok" if calls else "no_tool"  # declined, or answered without looking it up
+        text = response.text
+        if check and has_contact_details(text):
+            text, t.outcome = WITHHELD, "blocked"
+            logger.warning("ops answer withheld: it contained a link or a phone number")
     usage = getattr(response, "usage_details", None) or {}
     return OpsAnswer(
-        text=response.text,
-        prompt=f"{prompt.id} v{prompt.version}",
-        tool_calls=tool_calls(response),
+        text=text,
+        prompt=prompt.label,
+        tool_calls=calls,
         input_tokens=usage.get("input_token_count"),
         output_tokens=usage.get("output_token_count"),
     )

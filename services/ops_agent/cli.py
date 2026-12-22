@@ -12,6 +12,7 @@ import sys
 from azure.identity import AzureCliCredential
 from azure.identity.aio import AzureCliCredential as AsyncAzureCliCredential
 
+from services import telemetry
 from services.ops_agent.agent import ask, build_agent
 from services.ops_agent.settings import OpsSettings
 
@@ -19,6 +20,7 @@ MODEL_SCOPE = "https://cognitiveservices.azure.com/.default"
 
 
 async def main(question: str) -> None:
+    telemetry.setup("ops-agent")
     settings = OpsSettings()
     # AzureCliCredential needs a "/.default" scope; the token still carries Erp.Read.
     erp_scope = f"api://{settings.mcp_client_id}/.default"

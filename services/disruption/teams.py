@@ -29,6 +29,7 @@ from agent_framework import (
 from agent_framework.openai import OpenAIChatCompletionClient
 from agent_framework.orchestrations import ConcurrentBuilder, HandoffBuilder, SequentialBuilder
 
+from services import telemetry
 from services.disruption.desk import Desk, policy_plan
 from services.knowledge.prompts import load_prompt
 
@@ -83,10 +84,12 @@ def _agent(
     client: Any, meter: Meter, prompt_id: str, tools: list[Any], about: str = "", version: int = 1
 ) -> Agent:  # fmt: skip
     name = prompt_id.removeprefix("disruption-")
+    prompt = load_prompt(prompt_id, version)
+    telemetry.used_prompt(prompt.label)
     # Low temperature: we compare the ways of organising, not the luck of the draw.
     return Agent(
         client=client, name=name, description=about or name,
-        instructions=load_prompt(prompt_id, version).text,
+        instructions=prompt.text,
         tools=[tool(t, approval_mode="never_require") for t in tools],
         middleware=[meter], default_options={"temperature": 0.0, "max_tokens": 900},
         require_per_service_call_history_persistence=True,
@@ -99,6 +102,17 @@ async def run_team(
     """`notes`: approved memory by order id. Only `code_first`, the design we kept, uses it."""
     meter = Meter()
     start = time.perf_counter()
+    with telemetry.task("late_delivery", variant=team) as task:
+        error = await _work(team, desk, client, meter, notes)
+        task.outcome = "error" if error else "ok" if desk.finished() else "incomplete"
+    return Run(desk, team, time.perf_counter() - start, meter.calls, meter.tokens_in,
+               meter.tokens_out, error)  # fmt: skip
+
+
+async def _work(
+    team: str, desk: Desk, client: Any, meter: Meter, notes: dict[str, list[str]] | None
+) -> str:
+    """Do the case. Returns what went wrong, or an empty string."""
     error = ""
 
     def analyst() -> Agent:
@@ -155,5 +169,4 @@ async def run_team(
         raise
     except Exception as err:  # one failed case must not end the comparison
         error = f"{type(err).__name__}: {str(err)[:200]}"
-    return Run(desk, team, time.perf_counter() - start, meter.calls, meter.tokens_in,
-               meter.tokens_out, error)  # fmt: skip
+    return error

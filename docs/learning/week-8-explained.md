@@ -6,7 +6,7 @@
 
 ## 1. The whole thing in one paragraph
 
-A supplier's delivery is late, and customers are waiting for the goods. Someone must **brief** the coordinator, **decide** how to fix each order, and **write** to the customers affected. That sounds like three agents. So we built the same job five ways and measured them. The winner had **one agent, with ordinary code making the decision**. It got every completed run right, and was also the cheapest and fastest. The team where a model chose who should act next cost almost four times as much and got about two in three right.
+A supplier's delivery is late, and customers are waiting for the goods. Someone must **brief** the coordinator, **decide** how to fix each order, and **write** to the customers affected. That sounds like three agents. So we built the same job five ways and measured them. The winner had **one agent, with ordinary code making the decision**. It got every plan right, and was also the cheapest and fastest. The team where a model chose who should act next cost almost four times as much and got about two in three right.
 
 **The idea to take away: adding agents adds cost and new ways to fail. Make them earn their place.**
 
@@ -34,7 +34,7 @@ They all worked at the same **desk**: one shared case file. Agents did not tell 
 
 | Way | Right | Model calls | Cost a case | Seconds |
 |---|---|---|---|---|
-| **Code first** | **31 of 31** | 2 | $0.0015 | 4 |
+| **Code first** | **29 of 31** | 2 | $0.0015 | 4 |
 | One agent | 27 of 31 | 4 | $0.0033 | 10 |
 | Sequential | 23 of 30 | 6 | $0.0036 | 16 |
 | Handoff | 19 of 30 | 13 | $0.0056 | 24 |
@@ -44,6 +44,7 @@ They all worked at the same **desk**: one shared case file. Agents did not tell 
 
 **Read it carefully:**
 - Code first has an advantage. The marking key for the plan *is* that code. The fair lesson is: **if you can write the rule down, write it in code instead of asking a model.**
+- Overall, code first and one agent are too close to call (29 against 27). What separates them is the plan, which code got right every time and one agent 27 times, and the cost.
 - One agent and sequential are close. With this few cases, the gap could be luck.
 - Concurrent isn't a bad pattern. It was the wrong one *here*: the writer started before there was a plan. In Week 7 it was right, because invoice lines don't depend on each other.
 
@@ -118,6 +119,7 @@ The first comparison was useless, and that is worth knowing about.
 | My instructions were unclear, so four teams kept stock from ordinary customers | Don't blame the design for a bad prompt |
 | We improved the prompt using our own 8 cases | Test on cases you *didn't* tune on. We added 8 random ones |
 | Every plan crashed at first: the tool got its data in a different shape from the one it expected | Test tools with exactly what the framework sends |
+| I first reported 31 of 31. Two briefs had invented key accounts, and the grader never looked for that | **A score only covers what the grader checks.** Read real outputs |
 | Agents tried to move stock that didn't exist, 21 times | Tools must check. All 21 were refused |
 
 ---
@@ -125,7 +127,7 @@ The first comparison was useless, and that is worth knowing about.
 ## 8. What works, and what doesn't
 
 **Works**
-- The code-first version, on all 31 completed runs.
+- The code-first version: all 31 plans right, 29 of 31 cases right overall.
 - The memory rules: approval, expiry, forgetting.
 - Limits that stop a team after 30 model calls or 2 minutes.
 

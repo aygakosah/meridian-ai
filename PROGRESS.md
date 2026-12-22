@@ -3,7 +3,7 @@ Current week: 8 DONE (multi-agent and memory, 22 Dec), next: Week 9 (tracing, co
 
 ## Week 8 (25–31 Jan, started early 22 Dec): multi-agent + memory, patterns 10 + 11. DONE (22 Dec), v0.8.0 to tag after merge
 Results: `docs/architecture/week8-multi-agent.md`; decision: ADR-005; learning guide: `docs/learning/week-8-explained.md`. All written by Claude (speed-run mode).
-- [x] One job (late delivery) organised five ways on Agent Framework orchestrations 1.4, with a shared desk of checking tools. 16 cases × 2: code first **31/31**, single 27/31, sequential 23/30, handoff 19/30, concurrent 5/31 (7 network timeouts left out). Code first is also cheapest ($0.0015) and fastest (4 s)
+- [x] One job (late delivery) organised five ways on Agent Framework orchestrations 1.4, with a shared desk of checking tools. 16 cases × 2: code first **29/31** (first published as 31; the grader missed two briefs with invented key accounts, corrected in Week 9), single 27/31, sequential 23/30, handoff 19/30, concurrent 5/31 (7 network timeouts left out). Code first is also cheapest ($0.0015) and fastest (4 s)
 - [x] First comparison thrown away: 18/120 runs hit the token quota unevenly, and the plan prompt v1 was unclear. Fixed: reruns on 429, prompt v2, 8 random held-out cases
 - [x] Hidden instruction in a supplier's email, with a control: prompt v1 obeyed it **6/6** (0/6 without it), prompt v2 0/6. The tools could not catch it (the plan was allowed). Take into Week 9's injection tests and threat model
 - [x] Memory: approved, expiring customer notes. Eval 15/15

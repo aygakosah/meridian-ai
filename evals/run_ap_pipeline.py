@@ -29,7 +29,9 @@ from data.ap.live_check import ANCHOR, by_supplier, clear, ignore
 from evals.patient import PatientClient
 from evals.run_ap_extraction import OUT, PRICE_PER_PAGE_GBP, extract_all
 from evals.run_ap_matching import expected
+from services import telemetry
 from services.ap.db import ApSettings, connect
+from services.ap.extract import USD_PER_PAGE
 from services.ap.matching import Outcome
 from services.ap.note import NOTE_MAX_TOKENS, NoteResult, build_facts, write_note
 from services.ap.queue import ServiceBusQueue
@@ -61,6 +63,7 @@ class Metered(PatientClient):
 
 
 async def main() -> int:
+    telemetry.setup("ap-automation")
     truths = [json.loads(x) for x in (OUT / "ground_truth.jsonl").open(encoding="utf-8")]
     ids = [t["invoice_id"] for t in truths]
     invoices = await extract_all(ids, False, 4)
@@ -82,13 +85,19 @@ async def main() -> int:
         async def take_in(mine: list[str]) -> None:
             async with connect(s, credential) as conn:
                 for i in mine:
-                    d = await intake(conn, i, invoices[i], ANCHOR, suggester=suggester)
-                    if d and d.outcome == Outcome.EXCEPTION:
-                        facts = build_facts(invoices[i], d)
-                        notes[i] = await write_note(
-                            llm, writer, evaluator, settings.deployment, facts
-                        )
-                        await save_note(conn, i, notes[i])
+                    with telemetry.task("supplier_invoice") as t:
+                        # The PDF was read before this loop, and is often cached. Its price
+                        # still belongs to the invoice.
+                        telemetry.add_cost(USD_PER_PAGE)
+                        d = await intake(conn, i, invoices[i], ANCHOR, suggester=suggester)
+                        if d:
+                            t.outcome = d.outcome.value
+                        if d and d.outcome == Outcome.EXCEPTION:
+                            facts = build_facts(invoices[i], d)
+                            notes[i] = await write_note(
+                                llm, writer, evaluator, settings.deployment, facts
+                            )
+                            await save_note(conn, i, notes[i])
 
         try:
             while await queue.process(ignore):

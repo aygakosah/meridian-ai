@@ -1,6 +1,7 @@
 import asyncio
 import logging
 from collections.abc import AsyncIterator
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -218,6 +219,7 @@ class _Embeddings:
 
         class _R:
             data = [_D()]
+            usage = SimpleNamespace(prompt_tokens=7)
 
         return _R()
 

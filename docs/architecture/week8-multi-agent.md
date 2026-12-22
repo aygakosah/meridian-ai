@@ -33,7 +33,7 @@ Eight cases were written by hand to test one thing each. Eight are random and we
 
 | Team | Right | Right, fresh cases only | Plan right | Model calls | Tokens | $ a case | Seconds (median) |
 |---|---|---|---|---|---|---|---|
-| code_first | **31 of 31** | 15 of 15 | 31 | 2.1 | 2,186 | 0.0015 | 4 |
+| code_first | **29 of 31** | 15 of 15 | 31 | 2.1 | 2,186 | 0.0015 | 4 |
 | single | 27 of 31 | 13 of 15 | 27 | 4.2 | 5,504 | 0.0033 | 10 |
 | sequential | 23 of 30 | 11 of 14 | 23 | 6.2 | 6,298 | 0.0036 | 16 |
 | handoff | 19 of 30 | 10 of 14 | 19 | 12.8 | 10,329 | 0.0056 | 24 |
@@ -41,11 +41,13 @@ Eight cases were written by hand to test one thing each. Eight are random and we
 
 A case is right only if everything is: plan, who is told, each date, nothing private, nothing promised, and every key account named in the brief.
 
-**Left out of the table:** 7 of the 160 runs ended in "request timed out", close together and across all five teams (single 1, sequential 2, concurrent 1, handoff 2, code_first 1). Counting them as failures gives 31, 27, 23, 19 and 5 out of 32. The order does not change.
+**Left out of the table:** 7 of the 160 runs ended in "request timed out", close together and across all five teams (single 1, sequential 2, concurrent 1, handoff 2, code_first 1). Counting them as failures gives 29, 27, 23, 19 and 5 out of 32. The order does not change.
+
+**Correction (22 Dec, Week 9).** `code_first` was first published as 31 of 31. On both runs of dis-004, a case with no key accounts, its brief named two. The grader checked that key accounts were not left out, but not that none were made up. All stored results were marked again: only `code_first` changed. `save_brief` now refuses such a brief, and the grader uses the same check. It came to light by reading outputs during the Week 9 red team.
 
 **How far to trust it**
-- The gap between `code_first` and the rest is large. The gap between `single` and `sequential` (27 against 23) is small enough to be chance.
-- `code_first` gets the plan right by definition, because the marking key is the same code. The fair reading is: *if the rule can be written down, writing it down beats asking a model*. Its messages and briefs are the model's own work, and those were right too.
+- `code_first` and `single` (29 against 27) are too close to call overall, and so are `single` and `sequential` (27 against 23). What does separate `code_first` is the plan (31 against 27), and under half the cost and time.
+- `code_first` gets the plan right by definition, because the marking key is the same code. The fair reading is: *if the rule can be written down, writing it down beats asking a model*. Its messages and briefs are the model's own work, and two of its 31 briefs were wrong.
 - `concurrent` was the wrong tool for this job, not a bad pattern. The writer needs a plan that does not exist yet. In Week 7, one worker per invoice line suited it well, because the lines don't depend on each other.
 - One model, one task, made-up cases, and prompts and cases by the same author.
 
@@ -95,6 +97,6 @@ About $0.50 of tokens for the main comparison. No new Azure resources. The ERP d
 |---|---|---|
 | Ops agent on ERP data (Week 6) | 12 of 12, twice | The tool server is deployed. The agent runs from a laptop |
 | Supplier invoices (Week 7) | 100 of 100 in the right place, 0 wrongly paid | Uses the live queue and database. Runs from a laptop |
-| Late deliveries (Week 8) | 31 of 31 completed runs (`code_first`) | Runs from a laptop |
+| Late deliveries (Week 8) | 29 of 31 completed runs (`code_first`) | Runs from a laptop |
 
 **Met for code and evals. Not met for "deployed in dev".** Deployment moves to January with the canary and rollback work.

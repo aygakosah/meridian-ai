@@ -5,7 +5,7 @@ All notable changes, one entry per weekly tag. Format: [Keep a Changelog](https:
 ## [0.8.0] - 2026-12-22 (Week 8)
 ### Added
 - **Late-delivery assistant** (`services/disruption/`): the same job organised five ways (one agent, sequential, concurrent, handoff, and code deciding with one agent writing), on a shared desk whose tools refuse impossible work. Limits of 30 model calls and 120 s a case.
-- **Comparison eval** (`evals/run_disruption.py`): 8 hand-written and 8 random cases, graded by code. Code first 31 of 31 completed runs, at the lowest cost and time.
+- **Comparison eval** (`evals/run_disruption.py`): 8 hand-written and 8 random cases, graded by code. Code first 29 of 31 completed runs (first published as 31; corrected in 0.9.0), at the lowest cost and time.
 - **Customer memory** (`services/disruption/memory.py`): notes used only after a named person approves them, with expiry and deletion. Eval 15 of 15.
 - ADR-005 on when to use several agents; Week 8 results and learning guide.
 - Dependency `agent-framework-orchestrations` 1.4.
