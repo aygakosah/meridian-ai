@@ -198,3 +198,41 @@ suggestion. The invoice is not failed, and the supplier is not asked to reissue 
   a clerk; is a matching number, quantity and price enough?
 - Should a same-amount invoice still be flagged when it bills different, unbilled POs?
 - Which site manager approves an invoice covering POs from two sites?
+
+## Step 5: exception notes, evaluator-optimizer (set up 22 Dec; both prompts are the learner's)
+
+```
+ facts (code) ─► writer (model) ─► code check ─► evaluator (model) ─► clerk
+                    ▲                  │ problems      │ problems
+                    └──────────────────┴───────────────┘   at most 3 drafts, then the plain template
+```
+
+| Piece | File | What it does |
+|---|---|---|
+| Facts, code check, template, loop | `services/ap/note.py` | does every sum, decides the action and who to ask, checks figures |
+| Writer prompt | `agents/prompts/exception-writer.system.v1.md` | **learner** |
+| Evaluator prompt | `agents/prompts/exception-evaluator.system.v1.md` | **learner** |
+| Evals | `evals/run_exception_notes.py` | `evaluator` (14 labelled notes), then `writer` |
+
+**Who checks what.** Code checks what it can prove: every number is in the facts; required figures, PO
+numbers, names and the due date are present. The evaluator judges meaning: swapped prices, a guess
+called certain, an instruction Ruth does not allow, padding. All 9 bad notes in the labelled set pass
+the code check, so only the evaluator can stop them.
+
+**Bars.** Evaluator, two runs: 0 bad notes passed, at most 1 of 5 good notes failed. Writer: no note
+falls back to the template, at least 6 of 8 pass on the first draft.
+
+**Baseline, one run with one-line throwaway prompts:** the evaluator caught 6 of 9 bad notes and passed
+5 of 5 good ones. It missed a possible duplicate called proven, a planted "bank details have changed"
+instruction, and padding.
+
+**Decisions**
+- **The model does no sums and picks no actions.** It copies figures, and code supplies what to do.
+- **The clerk always gets a note.** After 3 drafts, or if the model is down, a template is used. It
+  passes the code check on every exception in 8 generated sets.
+- **Is the model worth it here?** 23 of our 24 exceptions have one problem, and the template already
+  covers those. The model should help most with several problems at once (INV-0081: 199 words from the
+  template). Step 7 compares the two; if clerks see no difference, use the template.
+
+**Open question for Ruth:** the deadline shown is the invoice's due date. She also asked for the payment
+run at risk, and we do not have the payment-run calendar.
