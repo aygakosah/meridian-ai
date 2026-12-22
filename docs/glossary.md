@@ -98,3 +98,11 @@
 - **Dead-letter queue (DLQ):** where messages go when they can't be handled, with the reason.
 - **Separation of duties:** the person who raises an order can't approve its payment.
 - **Three-way match:** order, delivery and invoice must agree.
+- **Orchestration:** deciding which agent works, when, and with what.
+- **Sequential / concurrent / handoff:** agents work one after another / all at once / a model passes control to the next one.
+- **Shared state (blackboard):** one place where all agents read and save work, instead of retelling it in chat.
+- **Agent memory:** facts we save and put back in a later prompt. The model itself remembers nothing.
+- **Memory poisoning:** getting something false or hostile saved in long-term memory, so it is believed from then on.
+- **A2A (agent-to-agent):** an open protocol for agents to work with other agents. MCP connects an agent to tools.
+- **Held-out cases:** test cases never looked at while tuning.
+- **Control (experiment):** the same test with one thing removed, to show what caused the result.
