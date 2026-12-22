@@ -107,3 +107,36 @@ price, net + VAT = total, due date after invoice date (the swapped dates would f
 **Honest limit:** these are clean, computer-made PDFs. Scans, photos and handwriting would score
 lower; a real pilot needs a sample of the Financial Controller's actual supplier invoices.
 Cost: 100 pages at £7.63 per 1,000, about 76p per uncached run.
+
+## Step 3 results: business rules from the Financial Controller (Ruth Adeyemi, 22 Dec)
+
+These become code in step 4. Hard = from the AP system; gut = Ruth's estimate.
+
+| Rule | Value |
+|---|---|
+| Agreed price | the PO price (not the price list) |
+| Price tolerance | **0.5% or £2.00 per line, whichever is lower**; above it → the buyer who raised the PO |
+| Billed more than received | hold the **whole** invoice; never part-pay |
+| Not received yet | **hold up to 5 working days**, re-check; then a clerk chases |
+| Under-billed | pay what is billed |
+| Approval threshold | **£5,000 net (excluding VAT)**. *Our generator uses gross: fix in step 4* |
+| Approvers (net) | £5k–£25k site manager of the delivery site; £25k–£50k Financial Controller; > £50k CFO |
+| Separation of duties | the person who raised the PO cannot approve the invoice |
+| How approval happens | signed in to a system (Entra), never an email reply |
+| Away / no decision | named deputy; **3 working days without a decision → Financial Controller**; never approves itself |
+| Line with no PO number | the system may **suggest** a match (same supplier, product, qty, received, not invoiced) with its reason; a clerk confirms; two candidates → supplier reissues |
+| Duplicate (hard) | same supplier + invoice number → stop |
+| Duplicate (soft) | same supplier + same amount within 30 days, different number → clerk checks |
+| Duplicates | never deleted: flagged and linked to the original (it may be a correction) |
+
+**Exception note, five parts in order:** what is wrong (line, PO, product) · the figures per unit and
+per line, %, how far outside tolerance · how sure the system is (and why, if it guessed) · what to do
+and who to ask · the deadline or payment run at risk. Nothing else.
+
+**Baseline for the ROI model:** 2,380 invoices last month (2,200–2,600 normal, hard); 2.6 FTE at about
+£37k each (hard); routine about 4 min, problem invoice about 25 min (gut); about 1 in 5 has a problem
+(gut); duplicates paid £18,400 last year, £12,000 recovered (hard); early-payment discounts missed
+about £9,000 a year; month-end overtime about 40 h a month (timesheets).
+
+**Not accepted:** real supplier invoices. Synthetic data only, and Helen's condition 3 says no supplier
+PDFs without her review. The real-invoice pilot needs her sign-off and a data-sharing note first.
