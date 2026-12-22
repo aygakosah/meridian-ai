@@ -5,7 +5,7 @@ Current week: 7 IN PROGRESS (AP automation, started 21 Dec) | learner prepares A
 Plan: docs/architecture/week7-ap.md. Decision (learner, 21 Dec): approvals as **state in Postgres + Service Bus** (option C), not AF checkpoints or Durable Functions.
 - [x] Step 1: seeded synthetic invoices (data/ap/): 100 one-page PDFs, 2 layouts, 214 AP POs loaded with the ERP (new `received_qty` column), ground_truth.jsonl. Planted: price_over 6, price_rounding 4, qty_over_received 5, not_received 4, unknown_po 3, missing_po_ref 5, duplicate 3, arithmetic 2; 68 clean (11 over £5k)
 - [x] Step 2: extraction (prebuilt-invoice) + field-accuracy eval: 94/100 → **100/100** after `locale="en-GB"` (5 dates read US-style at 0.98 confidence) and first-line supplier name. Confidence does not predict errors (0.8 cut-off: 2/12 caught, 329 false alarms), so not used for routing
-- [ ] Step 3: `/stakeholder` Financial Controller: tolerances, approval rules, what a good exception note says
+- [x] Step 3: Financial Controller meeting (Ruth Adeyemi, 22 Dec): rules + baseline captured in docs/architecture/week7-ap.md. **Owed: written notes to Ruth by Thu 24 Dec, retracting the yes to 50 real invoices**
 - [ ] Step 4: matching rules + orchestrator-workers (learner: description-matching prompt)
 - [ ] Step 5: exception notes, evaluator-optimizer (learner: writer + evaluator prompts)
 - [ ] Step 6: approval > £5k, Service Bus + DLQ, idempotent posting
@@ -194,6 +194,7 @@ Accounts still needed: Azure budget alert (Week 0); Dynamics 365 trial (start ~W
 | 2026-12-19 | **Week 6 self-check** (RAG vs agent, loop limits, user token, tool overlap, SQL layers, aud claim, count bug, sql-002, MCP AI-103, write-action interview) | 4/10 | Strong: Q2 deterministic limits in code (0.75), Q9 MCP (1). Partly: Q1 missing that the model decides and loops; Q3 audit yes, missed that the agent can only do what the user may (permissions, revocation); Q5 parser layers right but missed prompt, row cap, read-only transaction + timeout, order wrong; Q8 SQL rewriting is fragile, stronger fix is a view/semantic layer excluding cancelled by default. 0: Q4, Q7 (did not know); Q6 confused token claims with database roles (rejected claim is aud). Q10 0.25: write access to the read role, missing human approval, a narrow cancel tool, its own scope, audit, evals. **Recurring gap: aud (also 10 Dec).** Re-read guide sections 5, 6, 11. |
 
 ## Weak spots to revisit
+- Data handling under pressure: said yes to 50 real supplier invoices (synthetic-only rule, Helen's condition 3). Stakeholder habits still: no opening agenda, vague phrases ("and stuff", "has authentication"), no summary or agreed next steps (22 Dec)
 - (Baseline from Session 0) Python typing/async/testing, HTTP APIs, Docker, CI/CD, IaC, LLM APIs.
 - Interview answers (3 quizzes running, 2026-12-05/06/08): strong on the data/user angle, consistently miss the risk + operations angle (what could go wrong, grader blind spots, monitoring, rollout). Practise a fixed frame: quality evidence, risks, rollout, monitoring.
 
