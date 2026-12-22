@@ -119,7 +119,7 @@ These become code in step 4. Hard = from the AP system; gut = Ruth's estimate.
 | Billed more than received | hold the **whole** invoice; never part-pay |
 | Not received yet | **hold up to 5 working days**, re-check; then a clerk chases |
 | Under-billed | pay what is billed |
-| Approval threshold | **£5,000 net (excluding VAT)**. *Our generator uses gross: fix in step 4* |
+| Approval threshold | **£5,000 net (excluding VAT)**. (generator fixed in step 4) |
 | Approvers (net) | £5k–£25k site manager of the delivery site; £25k–£50k Financial Controller; > £50k CFO |
 | Separation of duties | the person who raised the PO cannot approve the invoice |
 | How approval happens | signed in to a system (Entra), never an email reply |
@@ -140,3 +140,61 @@ about £9,000 a year; month-end overtime about 40 h a month (timesheets).
 
 **Not accepted:** real supplier invoices. Synthetic data only, and Helen's condition 3 says no supplier
 PDFs without her review. The real-invoice pilot needs her sign-off and a data-sharing note first.
+
+## Step 4 results: matching (22 Dec)
+
+| Piece | File | What it does |
+|---|---|---|
+| Rules | `services/ap/rules.py` | Ruth's values as settings: a changed answer is a changed value |
+| Orchestrator + workers | `services/ap/matching.py` | invoice-level checks, one worker per line at the same time, one decision |
+| Lookups | `services/ap/erp.py` | POs, and invoices already seen (in memory now, Postgres in step 6) |
+| PO suggestion | `services/ap/suggest.py` | code shortlists, the model judges "same product", code decides |
+
+Four outcomes: **post**, **approve** (matches, over £5,000 net), **hold** (not booked in yet; checked
+again for 5 working days), **exception** (a clerk). Every finding carries its figures and who can fix
+it, which is what step 5 writes the note from.
+
+**Result on the 100 invoices, from what was actually extracted: 100/100 in the right place.** 62 post
+(STP rate **62%**), 10 approve, 4 hold, 24 exception. Posted but needed a person: **0**.
+
+**What that does not prove.** The same person wrote the invoices and the rules. So: one test per rule
+and boundary (`tests/unit/test_ap_matching.py`), and 4,000 invoices from 40 other random seeds. Wrongly
+posted there: 0. But 57 of 2,880 good invoices (2%) were flagged as possible duplicates, because
+genuine repeat orders can have the same amount. That is Ruth's 30-day rule working as stated. Our
+catalogue is tiny, so the real rate is unknown.
+
+**PO suggestion** (`agents/prompts/po-suggest.system.v1.md`, gpt-4.1-mini). Bar: two runs with no wrong
+match and at least 12 of 14 right.
+
+| Check | Result |
+|---|---|
+| 14 golden cases (look-alikes, two that fit, none that fit, an injected instruction) | 14/14, twice |
+| Every catalogue product in the supplier's wording, against that supplier's whole range | 24/24, twice |
+| The 5 real cases in the 100 invoices, as extracted (`run_ap_matching --suggest`) | 4 right, 1 "several", 0 wrong |
+
+The "several" (INV-0049) is correct: two unbilled POs have the same product and quantity, so under
+Ruth's rule the supplier reissues. Cost: about $0.0005 per line.
+
+*Weaker evidence than it looks:* Claude wrote the prompt, the golden cases and the supplier wording,
+and the catalogue has 24 products. A real supplier's wording is the test that counts. A unit test
+stops golden cases being copied into the prompt.
+
+**When the model is down** (rate limit, outage, content filter) the line goes to a clerk with no
+suggestion. The invoice is not failed, and the supplier is not asked to reissue it.
+
+**Decisions**
+- **Plain `asyncio.gather`, not an Agent Framework workflow** (a change from the plan). Every step is
+  fixed and in code, so a workflow engine would add a dependency and no behaviour.
+- **This is the simple form of orchestrator-workers.** In the full pattern a *model* decides how to
+  split the work. Here the split is one worker per line, so code does it. The exam term for this
+  form is parallelisation (sectioning).
+- **The model only judges wording.** Lines without a PO number now carry the supplier's own wording
+  in the test data; with identical wording a string comparison would be enough.
+- **Added beyond Ruth's rules:** quantity already billed by earlier invoices counts against the PO;
+  a PO quoted for a different product goes to a clerk; credit notes (negative lines) go to a clerk.
+
+**Open questions for Ruth**, besides those in the 22 Dec follow-up:
+- Suppliers often word a product differently even when they quote the PO number. Today that goes to
+  a clerk; is a matching number, quantity and price enough?
+- Should a same-amount invoice still be flagged when it bills different, unbilled POs?
+- Which site manager approves an invoice covering POs from two sites?

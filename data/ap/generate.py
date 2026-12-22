@@ -24,7 +24,7 @@ from data.erp.generate import SITES, SUPPLIERS, generate
 SEED = 7103  # independent of the ERP's seed, so adding invoices never changes the ops data
 PENNY = Decimal("0.01")
 VAT_RATE = Decimal("0.20")
-APPROVAL_THRESHOLD = Decimal("5000.00")  # gross total; the Financial Controller confirms in step 3
+APPROVAL_THRESHOLD = Decimal("5000.00")  # NET, excluding VAT (Financial Controller, 22 Dec)
 
 # How many invoices of each kind, for the default 100. "clean" and "large" have no problem;
 # "large" is over the approval threshold, so it must wait for a person even though it matches.
@@ -36,8 +36,9 @@ MIX = {
     "qty_over_received": 5,  # bills the PO quantity, but the warehouse received fewer
     "not_received": 4,  # bills a PO the warehouse has not received yet
     "unknown_po": 3,  # quotes a PO number that does not exist
-    "missing_po_ref": 5,  # one line has no PO number; it can be matched by description
-    "duplicate": 3,  # the same invoice sent again
+    "missing_po_ref": 5,  # one line has no PO number, and uses the supplier's own wording
+    "duplicate": 2,  # the same invoice sent again
+    "resend": 1,  # the same bill under a new number ("1234A"): the kind that costs Meridian money
     "arithmetic": 2,  # the printed total is not net + VAT
 }
 
@@ -50,6 +51,41 @@ SUPPLIER_DETAILS = {
     "S06": ("Ridgeway Industrial Park, Swindon", "RT{n:05d}"),
     "S07": ("Ashdown Chemicals Site, Crawley", "ASH-{n:05d}"),
     "S08": ("Kestrel Court, Wakefield", "KSW/{n:05d}"),
+}
+
+# Who raised the PO: price queries go to them, and they may not approve its invoice.
+BUYERS = {
+    "S01": "J. Patel", "S02": "S. Nowak", "S03": "M. Reid", "S04": "S. Nowak",
+    "S05": "M. Reid", "S06": "J. Patel", "S07": "M. Reid", "S08": "J. Patel",
+}  # fmt: skip
+
+# How a supplier might word the same product on its own invoice. Used on lines with no PO number:
+# with identical wording a string comparison would do, and no model would be needed.
+SUPPLIER_WORDING = {
+    "Wood screws 4x40 (200)": "Screws, wood, 4.0 x 40mm, box 200",
+    "Wall plugs brown (100)": "Brown plastic wall plug pk100",
+    "Coach bolts M10 (25)": "M10 coach bolt, bag of 25",
+    "CLS timber 38x63 2.4m": "38 x 63mm CLS studwork 2400mm",
+    "Plywood sheet 18mm": "18mm ply, full sheet",
+    "Treated batten 25x50 3.6m": "Roofing batten treated 25 x 50 x 3600",
+    "Copper pipe 15mm 3m": "15mm copper tube, 3 metre length",
+    "Push-fit elbow 15mm (10)": "15mm P/F elbow, pack of 10",
+    "Radiator valve set": "Rad valve kit",
+    "Twin and earth cable 2.5mm 50m": "T&E 2.5mm, 50m drum",
+    "Consumer unit 10-way": "10 way fuse board",
+    "LED batten 5ft": "5ft LED strip light fitting",
+    "Trade emulsion white 10L": "White trade matt emulsion 10 ltr",
+    "Masonry paint 10L": "Exterior masonry 10 ltr",
+    "Undercoat 2.5L": "2.5 ltr undercoat",
+    "Claw hammer 20oz": "20oz hammer, claw",
+    "Spirit level 1200mm": "Level, 1.2m",
+    "Utility knife (10)": "Trimming knives, box 10",
+    "Grab adhesive C3 (12)": "C3 grab adhesive tubes, case 12",
+    "PVA bond 5L": "PVA adhesive 5 ltr",
+    "Silicone sealant clear (12)": "Clear silicone, 12 x tubes",
+    "Hi-vis vest L (10)": "High visibility waistcoat, large, pk10",
+    "Safety boots size 9": "Work boot, steel toe, UK 9",
+    "Nitrile gloves (100)": "Disposable nitrile glove, box of 100",
 }
 
 
@@ -68,6 +104,10 @@ class PurchaseOrder:
     received_date: date | None
     received_qty: int | None
 
+    @property
+    def raised_by(self) -> str:
+        return BUYERS[self.supplier_id]
+
     def erp_row(self) -> tuple[object, ...]:
         """Column order of erp.purchase_orders."""
         return (
@@ -79,6 +119,7 @@ class PurchaseOrder:
             self.expected_date,
             self.received_date,
             self.received_qty,
+            self.raised_by,
         )
 
 
@@ -135,8 +176,8 @@ def generate_ap(anchor: date, n_invoices: int = 100, seed: int = SEED) -> ApData
     rng.shuffle(kinds)
     # A duplicate needs an earlier invoice to copy: keep duplicates out of the first ten.
     for i, k in enumerate(kinds[:10]):
-        if k == "duplicate":
-            j = next(j for j in range(10, n_invoices) if kinds[j] != "duplicate")
+        if k in ("duplicate", "resend"):
+            j = next(j for j in range(10, n_invoices) if kinds[j] not in ("duplicate", "resend"))
             kinds[i], kinds[j] = kinds[j], kinds[i]
 
     pos: list[PurchaseOrder] = []
@@ -166,11 +207,21 @@ def generate_ap(anchor: date, n_invoices: int = 100, seed: int = SEED) -> ApData
 
     for idx, kind in enumerate(kinds, start=1):
         inv_id = f"INV-{idx:04d}"
-        if kind == "duplicate":
+        if kind in ("duplicate", "resend"):
             originals = [inv for inv in invoices if inv.planted is None and not inv.duplicate_of]
             original = rng.choice(originals)
-            copy = replace(original, invoice_id=inv_id, planted="duplicate")
-            invoices.append(replace(copy, duplicate_of=original.invoice_id))
+            copy = replace(
+                original, invoice_id=inv_id, planted=kind, duplicate_of=original.invoice_id
+            )
+            if kind == "resend":
+                sent = min(anchor, original.invoice_date + timedelta(days=5))
+                copy = replace(
+                    copy,
+                    invoice_number=original.invoice_number + "A",
+                    invoice_date=sent,
+                    due_date=sent + timedelta(days=30),
+                )
+            invoices.append(copy)
             continue
 
         supplier = rng.choice([s for s, _ in SUPPLIERS])
@@ -209,7 +260,8 @@ def generate_ap(anchor: date, n_invoices: int = 100, seed: int = SEED) -> ApData
                     po_ref, true_po = f"PO-{rng.randint(590000, 599999)}", None
                 elif kind == "missing_po_ref":
                     po_ref = None
-            lines.append(InvoiceLine(product[1], qty, price, money(price * qty), po_ref, true_po))
+            wording = product[1] if po_ref else SUPPLIER_WORDING[product[1]]
+            lines.append(InvoiceLine(wording, qty, price, money(price * qty), po_ref, true_po))
 
         net = money(sum((line.line_total for line in lines), Decimal(0)))
         vat = money(net * VAT_RATE)
@@ -259,9 +311,9 @@ def main() -> None:
     planted: dict[str, int] = {}
     for inv in data.invoices:
         planted[inv.planted or "none"] = planted.get(inv.planted or "none", 0) + 1
-    over = sum(inv.total > APPROVAL_THRESHOLD for inv in data.invoices)
+    over = sum(inv.net > APPROVAL_THRESHOLD for inv in data.invoices)
     print(f"{len(data.invoices)} invoices, {len(data.purchase_orders)} POs -> {a.out}")
-    print(f"planted: {planted}; over £{APPROVAL_THRESHOLD}: {over}")
+    print(f"planted: {planted}; over £{APPROVAL_THRESHOLD} net: {over}")
 
 
 if __name__ == "__main__":

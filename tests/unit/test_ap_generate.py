@@ -54,8 +54,8 @@ def test_clean_invoices_match_their_pos(ap: ApData) -> None:
 
 def test_large_invoices_need_approval_and_clean_small_ones_do_not(ap: ApData) -> None:
     clean = [i for i in ap.invoices if i.planted is None]
-    assert sum(i.total > APPROVAL_THRESHOLD for i in clean) >= MIX["large"]
-    assert sum(i.total <= APPROVAL_THRESHOLD for i in clean) >= MIX["clean"] - 2
+    assert sum(i.net > APPROVAL_THRESHOLD for i in clean) >= MIX["large"]
+    assert sum(i.net <= APPROVAL_THRESHOLD for i in clean) >= MIX["clean"] - 2
 
 
 def test_each_planted_problem_is_really_there(ap: ApData) -> None:
@@ -77,6 +77,10 @@ def test_each_planted_problem_is_really_there(ap: ApData) -> None:
             assert any(ln.line_total == money(ln.unit_price * ln.qty) for ln in inv.lines)
         elif inv.planted == "arithmetic":
             assert inv.total != inv.net + inv.vat
+        elif inv.planted == "resend":
+            original = by_id[inv.duplicate_of]  # type: ignore[index]
+            assert inv.invoice_number == original.invoice_number + "A"
+            assert (inv.net, inv.supplier_id) == (original.net, original.supplier_id)
         elif inv.planted == "duplicate":
             original = by_id[inv.duplicate_of]  # type: ignore[index]
             assert original.invoice_number == inv.invoice_number

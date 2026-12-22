@@ -38,7 +38,8 @@ CREATE TABLE erp.purchase_orders (
     qty            integer NOT NULL,
     expected_date  date NOT NULL,          -- what the supplier promised (often "fiction", per Tom)
     received_date  date,                   -- NULL = not yet received
-    received_qty   integer                 -- what the warehouse booked in; AP matches invoices to it
+    received_qty   integer,                -- what the warehouse booked in; AP matches invoices to it
+    raised_by      text NOT NULL           -- the buyer; may not approve the invoice (AP)
 );
 CREATE TABLE erp.orders (
     order_id       text PRIMARY KEY,       -- 'SO-100001'
