@@ -53,7 +53,7 @@ Good reasons to split are **permissions** (the agent that reads outsiders' text 
 **Bad / risks**
 - Rules in code must be kept up to date, and an exception outside the rules needs the coordinator.
 - **Tom has not confirmed the rules.** They were written for this exercise.
-- The email still reaches the agent that writes to customers. The checks for private details and promises are in the eval, not yet in the tool.
+- ~~The email still reaches the agent that writes to customers, and the message checks are only in the eval.~~ Fixed in Week 9: that agent no longer gets the email, and the tool refuses wrong dates, promises and other customers' names.
 
 ## Failure modes to watch
 | Failure | Guard |

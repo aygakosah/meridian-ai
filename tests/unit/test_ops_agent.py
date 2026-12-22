@@ -60,7 +60,7 @@ def test_user_token_fetched_per_request_and_sent_as_bearer() -> None:
 
 def test_prompt_version_loaded() -> None:
     _, _, prompt = _build()
-    assert (prompt.id, prompt.version) == ("ops-agent.system", 1)
+    assert (prompt.id, prompt.version) == ("ops-agent.system", 2)
 
 
 def test_tool_calls_extracted_from_response() -> None:

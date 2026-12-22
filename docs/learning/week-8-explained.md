@@ -134,7 +134,7 @@ The first comparison was useless, and that is worth knowing about.
 **Doesn't, or not yet**
 - **Nothing here is deployed.** It runs from your laptop.
 - **Tom hasn't confirmed the stock rules.** I wrote them for the exercise.
-- **The checks on messages are only in the test.** Before real use, the tool itself should refuse a wrong date or a promised discount.
+- **The checks on messages were only in the test.** Fixed in Week 9: the tool itself now refuses a wrong date or a promised discount.
 - **All cases are made up**, and I wrote the cases, the rules and the prompts.
 
 ---

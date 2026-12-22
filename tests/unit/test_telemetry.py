@@ -16,6 +16,7 @@ from opentelemetry import trace
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from opentelemetry.trace import StatusCode
 
 from services import telemetry
 from services.knowledge.prompts import label_of, load_prompt
@@ -130,6 +131,33 @@ def test_an_error_keeps_its_type_and_loses_its_message(spans: InMemorySpanExport
         assert (span.attributes or {})["error.type"] == "ValueError"
         assert secret not in span.to_json()
     assert attributes(spans, "task x")["meridian.outcome"] == "error"
+
+
+def test_a_library_cannot_leak_an_error_message_or_stack_trace() -> None:
+    """Found live: the MCP client recorded a full stack trace on its own span."""
+    memory, provider = InMemorySpanExporter(), TracerProvider()
+    provider.add_span_processor(telemetry.DropErrorText())  # first, as in setup()
+    provider.add_span_processor(SimpleSpanProcessor(memory))
+    secret = "what does Dana Smith earn?"
+    with (
+        pytest.raises(ValueError),
+        provider.get_tracer("a library").start_as_current_span("call", attributes={"kept": "yes"}),
+    ):
+        raise ValueError(secret)
+    provider.get_tracer("a library").start_span("fine").end()
+    ours = provider.get_tracer("ours").start_span("ours")
+    telemetry.fail(ours, TimeoutError(secret))
+    ours.end()
+    failed, fine, own = memory.get_finished_spans()
+    assert secret not in failed.to_json() and "Traceback" not in failed.to_json()
+    assert failed.attributes == {
+        "kept": "yes",
+        "error.type": "ValueError",
+        "meridian.error": "ValueError",
+    }
+    assert failed.status.status_code == StatusCode.ERROR
+    assert dict(fine.attributes or {}) == {}
+    assert (own.attributes or {})["meridian.error"] == "TimeoutError"
 
 
 def test_prompt_version_is_found_from_the_text_we_send() -> None:

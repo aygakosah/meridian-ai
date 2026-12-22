@@ -218,6 +218,26 @@ class CountModelCalls(SpanProcessor):
         )
 
 
+class DropErrorText(SpanProcessor):
+    """Removes error messages and stack traces that a library put on its own spans.
+
+    An error can quote the data that caused it. We keep the error's type only. Must come before
+    every processor that sends or stores: they all receive this same finished span.
+    """
+
+    def on_end(self, span: ReadableSpan) -> None:
+        a = dict(span.attributes or {})
+        recorded = [str((e.attributes or {}).get("exception.type", "")) for e in span.events]
+        kind = a.get("error.type") or next((k for k in recorded if k), "")
+        # The SDK has no public way to edit a finished span. test_telemetry.py guards this.
+        if kind:
+            # Azure's exporter drops the standard "error.type", so the workbook reads our copy.
+            span._attributes = {**a, "error.type": kind, "meridian.error": kind}
+        span._events = ()
+        if span.status.description:
+            span._status = Status(span.status.status_code)
+
+
 class WriteToFile(SpanProcessor):
     """One JSON line per span: enough to report cost per task without Azure."""
 
@@ -249,7 +269,7 @@ def setup(service: str) -> bool:
     file = os.environ.get("MERIDIAN_TRACE_FILE")
     if _done or not (connection or file):
         return _done
-    processors: list[SpanProcessor] = [CountModelCalls()]
+    processors: list[SpanProcessor] = [DropErrorText(), CountModelCalls()]
     if file:
         processors.append(WriteToFile(Path(file)))
     resource = Resource.create({"service.name": service})

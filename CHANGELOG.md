@@ -2,6 +2,22 @@
 
 All notable changes, one entry per weekly tag. Format: [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.9.0] - 2026-12-22 (Week 9)
+### Added
+- **Tracing and cost per task** (`services/telemetry.py`): OpenTelemetry spans with one total per question, invoice or late delivery. No text is recorded, including errors raised inside libraries.
+- **Application Insights and a workbook** (`infra/envs/dev/observability.tf`): Entra sign-in only, 0.5 GB daily cap.
+- **Red team** (`evals/run_red_team.py`): 25 attacks on four workflows, each defence measured alone.
+- **Defences:** outsiders' text cleaned in the ERP server, ops agent answers with links or phone numbers withheld, wrong dates and promises refused when a customer message is saved.
+- Threat model, red-team report, Week 9 results and learning guide.
+### Changed
+- Ops agent uses prompt `ops-agent.system` v2.
+- The late-delivery writer no longer receives the supplier's email. Order numbers are removed from invoice text before PO matching.
+### Fixed
+- **Week 8 results corrected:** code first was right in 29 of 31 runs, not 31. The grader had missed two briefs with invented key accounts, which the tool now refuses.
+### Known limitations
+- A false fact typed into an ERP text field ("Status: cancelled") still misleads the ops agent.
+- No limit per person, no automatic package scan, no alerts.
+
 ## [0.8.0] - 2026-12-22 (Week 8)
 ### Added
 - **Late-delivery assistant** (`services/disruption/`): the same job organised five ways (one agent, sequential, concurrent, handoff, and code deciding with one agent writing), on a shared desk whose tools refuse impossible work. Limits of 30 model calls and 120 s a case.

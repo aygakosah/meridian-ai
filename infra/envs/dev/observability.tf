@@ -93,8 +93,8 @@ locals {
       look  = "table"
       kql   = <<-KQL
         dependencies
-        | where isnotempty(customDimensions["error.type"])
-        | summarize errors = count(), latest = max(timestamp) by step = name, error = tostring(customDimensions["error.type"])
+        | where isnotempty(customDimensions["meridian.error"])
+        | summarize errors = count(), latest = max(timestamp) by step = name, error = tostring(customDimensions["meridian.error"])
         | order by errors desc
       KQL
     },

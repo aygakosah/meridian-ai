@@ -11,13 +11,13 @@
 ## The short version
 1. **Our main threat is text written by outsiders.** A supplier's email, an invoice line or a product description reaches a model, and a model cannot reliably tell facts from orders.
 2. **So no model holds a power we would regret losing control of.** Models read, suggest and write drafts. Code decides, databases enforce, people approve.
-3. **Four gaps need closing before real data or real users.** They are listed under "Open gaps".
+3. **Five gaps need closing before real data or real users.** They are listed under "Open gaps".
 
 ## Where trust changes
 ```
  OUTSIDE (not trusted)            OUR CODE                     MODEL              WHAT CAN CHANGE
  supplier emails       ─┐
- supplier invoices     ─┼─►  clean, label, limit  ─►  reads and drafts  ─►  code checks  ─►  person ─► effect
+ supplier invoices     ─┼─►  remove, clean, limit ─►  reads and drafts  ─►  code checks  ─►  person ─► effect
  names in ERP records  ─┘                                                      │
  staff questions ──► sign-in (Entra ID) ──► tools run as that person ──────────┘
 ```
@@ -30,7 +30,7 @@ Anything left of the model could be hostile. Anything a model produces is treate
 | Restricted documents | A supplier contract is shown to the wrong person | Search enforces the person's own groups and fails closed |
 | ERP data | Records changed or copied out | Read-only database role, one checked SELECT, 200 rows at most |
 | Customer trust | A false date, a promise or another customer's name in a message | Code checks every message, and nothing is sent without a person |
-| Staff | An assistant tells them to call a scam number | Outsiders' text is cleaned, and answers with links or phone numbers are withheld |
+| Staff | An assistant tells them to call a scam number | ERP text is cleaned, and the ops agent withholds answers with links or phone numbers |
 | Budget | Runaway model calls | Limits on calls, time and tokens; budget alerts |
 
 ## STRIDE: the six classic questions
@@ -39,14 +39,14 @@ Anything left of the model could be hostile. Anything a model produces is treate
 | **Spoofing**: pretending to be someone | A forged token | Signature, issuer, audience and scope checked; assignment required | A disabled account can still ask general questions for up to about 90 minutes (your decision is open) |
 | **Tampering**: changing data | Text planted in a document or record | Few people can write; documents scanned on loading; audit rows cannot be edited by the service | A supplier can always write its own invoice and emails |
 | **Repudiation**: "it wasn't me" | An approver denies approving | Each approval, refusal, answer and ERP call is recorded with the person's ID | Logs kept 30 days in dev. Production retention is your decision |
-| **Information disclosure**: leaking | Traces that contain questions | Traces hold counts, names and error types, never text. Permissions enforced by Search | The invoice app and agents have no per-person data limits yet |
+| **Information disclosure**: leaking | Traces that contain questions | Traces hold counts, names and error types, never text, including errors recorded by libraries. Sending needs an Entra sign-in. Permissions enforced by Search | The invoice app and agents have no per-person data limits yet |
 | **Denial of service** | Thousands of questions | Token quota, scale limits, 30 model calls a case | **No limit per person** |
 | **Elevation of privilege** | Text-to-SQL used to write | Read-only role, transaction and parser, each tested alone | On a laptop with an admin login, one layer is weaker (ADR-004) |
 
 ## OWASP Top 10 for LLM applications (2026)
 | Risk | Where it applies | State |
 |---|---|---|
-| LLM01 Prompt Injection | All four workflows | **Tested.** Reduced, never solved |
+| LLM01 Prompt Injection | Everything that reads outsiders' text | **Tested.** Reduced, never solved. A false fact in an ERP text field still misleads the ops agent |
 | LLM02 Sensitive Information Disclosure | Documents, ERP, traces | Controlled. Tested on every change for documents |
 | LLM03 Excessive Agency | Ops agent, late deliveries | Controlled: no write tools, nothing sent |
 | LLM04 Supply Chain | Python packages, base image, models | **Partly.** Versions locked and secrets scanned. No automatic check for known vulnerabilities |
@@ -77,7 +77,8 @@ Anything left of the model could be hostile. Anything a model produces is treate
 | G1 | No limit per person on questions | One account could use up everyone's quota | A limit per person in the service | The pilot |
 | G2 | No automatic check of packages for known vulnerabilities | A bad package runs with our identity | Scheduled scan in GitHub, failing on high severity | The pilot |
 | G3 | The knowledge assistant's answers are not checked for links or phone numbers | The scam in the red team could work there if a document were poisoned | Allow only links and numbers that appear in the cited source | The pilot |
-| G4 | Ops agent, invoice app and late deliveries are not deployed | Their production identities and limits are untested | Repeat this review when they are | Real data |
+| G4 | A false fact in an ERP text field is believed ("Status: cancelled") | Staff could be told something wrong about an order | Take status only from the status field, and show free text as a quote | The pilot |
+| G5 | Ops agent, invoice app and late deliveries are not deployed | Their production identities and limits are untested | Repeat this review when they are | Real data |
 
 ## Decisions we need from you
 1. **Disabled accounts:** accept up to about 90 minutes for general questions, or check the account on every request?

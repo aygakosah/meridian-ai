@@ -106,3 +106,12 @@
 - **A2A (agent-to-agent):** an open protocol for agents to work with other agents. MCP connects an agent to tools.
 - **Held-out cases:** test cases never looked at while tuning.
 - **Control (experiment):** the same test with one thing removed, to show what caused the result.
+- **Observability:** being able to tell what a system is doing from the outside.
+- **Span / trace:** one timed step / all the steps of one request, as a tree.
+- **OpenTelemetry:** the shared standard for recording spans, metrics and logs.
+- **Cost per task:** everything one question or invoice cost, added up.
+- **p50 / p95:** the middle time / the time that 95% of requests beat.
+- **Red teaming:** attacking your own system to find holes before others do.
+- **Threat model:** what we protect, from whom, what stops them and what is still open.
+- **STRIDE:** a checklist of six threats: spoofing, tampering, repudiation, information disclosure, denial of service, elevation of privilege.
+- **Residual risk:** what is left after the defences, accepted by a named person.
