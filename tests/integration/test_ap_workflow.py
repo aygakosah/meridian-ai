@@ -2,6 +2,7 @@
 
 import asyncio
 from collections import Counter
+from collections.abc import Sequence
 from datetime import date, timedelta
 from decimal import Decimal as D
 from typing import Any
@@ -72,8 +73,8 @@ class FakeQueue:
         self.waiting: list[tuple[str, int]] = []
         self.dead: list[tuple[str, str]] = []
 
-    async def send(self, invoice_id: str) -> None:
-        self.waiting.append((encode(invoice_id), 0))
+    async def send(self, invoice_ids: Sequence[str]) -> None:
+        self.waiting += [(encode(i), 0) for i in invoice_ids]
 
     async def process(self, handler: Any, batch: int = 10) -> Counter[str]:
         out: Counter[str] = Counter()
@@ -340,8 +341,8 @@ def test_a_crash_after_sending_repeats_the_message_but_not_the_payment(opened: O
     queue = FakeQueue()
 
     class CrashesAfterSending(FakeQueue):
-        async def send(self, invoice_id: str) -> None:
-            await queue.send(invoice_id)
+        async def send(self, invoice_ids: Sequence[str]) -> None:
+            await queue.send(invoice_ids)
             raise ConnectionError
 
     async def go() -> None:

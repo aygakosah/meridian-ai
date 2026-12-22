@@ -259,7 +259,7 @@ instruction, and padding.
 **Open question for Ruth:** the deadline shown is the invoice's due date. She also asked for the payment
 run at risk, and we do not have the payment-run calendar.
 
-## Step 6: approval, queue and posting (22 Dec; the live Azure test is still to run)
+## Step 6 results: approval, queue and posting (22 Dec)
 
 ```
  intake ─► on hold / exception ─► checked again ─┐
@@ -294,6 +294,15 @@ message: one payment. Two people deciding at once: one decision. All 100 invoice
 payment: 62 posted straight through, 10 after approval, none paid beyond what was received. Breaking
 11 safety rules one at a time: every break was caught.
 
+**Live test on Azure** (`python -m data.ap.live_check`, real Postgres and Service Bus): all 14 checks
+passed. 62 paid straight through and 10 after approval. A paid invoice's message sent three more times:
+no extra payment. A message for an unapproved invoice: dead-lettered with its reason, then replayed
+safely after approval. A worker that always breaks: Service Bus gave up after exactly 5 tries.
+
+**Only the live test showed this:** the first version opened a new Service Bus connection for every
+message, and the run timed out while sending 62 messages. Connections are now kept open and
+messages go in batches. A fake queue has no connection cost, so the unit tests could not see it.
+
 **Found on the way:** Postgres returned "6.000 already billed" where memory gave "6". Quantities are now
 formatted in one place.
 
@@ -303,7 +312,6 @@ formatted in one place.
 - A rejected invoice gives its quantity back to the PO.
 
 **Not done yet**
-- The live test on Azure (Service Bus and the dev database).
 - The approval API is tested but not deployed. It needs an app registration with `Invoices.Approve`,
   a screen, and a managed identity for the worker with rights on this one queue.
 - Reminders to approvers, and the clerk's buttons for exceptions.

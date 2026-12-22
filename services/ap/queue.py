@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 import logging
 from collections import Counter
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from typing import Protocol
 
 from azure.core.credentials_async import AsyncTokenCredential
@@ -29,7 +29,7 @@ Handler = Callable[[str], Awaitable[object]]
 
 
 class Queue(Protocol):
-    async def send(self, invoice_id: str) -> None: ...
+    async def send(self, invoice_ids: Sequence[str]) -> None: ...
     async def process(self, handler: Handler, batch: int = 10) -> Counter[str]: ...
 
 
@@ -58,42 +58,51 @@ async def send_waiting(conn: Conn, queue: Queue) -> int:
             """SELECT id, invoice_id FROM ap.outbox WHERE sent_at IS NULL
                ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED""",
         )
-        for m in waiting:
-            await queue.send(m["invoice_id"])
-            await conn.execute("UPDATE ap.outbox SET sent_at = now() WHERE id = %s", (m["id"],))
+        if waiting:
+            await queue.send([m["invoice_id"] for m in waiting])
+            sent = [m["id"] for m in waiting]
+            await conn.execute("UPDATE ap.outbox SET sent_at = now() WHERE id = ANY(%s)", (sent,))
     return len(waiting)
 
 
 class ServiceBusQueue:
+    """Keeps one sender and one receiver open: opening them takes far longer than using them."""
+
     def __init__(self, namespace: str, queue: str, credential: AsyncTokenCredential) -> None:
         self._client = ServiceBusClient(namespace, credential)
         self._queue = queue
+        self._sender = self._client.get_queue_sender(queue)
+        self._receiver = self._client.get_queue_receiver(queue)
 
     async def close(self) -> None:
+        await self._sender.close()
+        await self._receiver.close()
         await self._client.close()
 
-    async def send(self, invoice_id: str) -> None:
-        async with self._client.get_queue_sender(self._queue) as sender:
-            await sender.send_messages(ServiceBusMessage(encode(invoice_id)))
+    async def send(self, invoice_ids: Sequence[str]) -> None:
+        # Up to 100 tiny messages (send_waiting's limit) fit easily in one 256 KB request, and
+        # Service Bus takes all of them or none.
+        await self._sender.send_messages([ServiceBusMessage(encode(i)) for i in invoice_ids])
 
     async def process(self, handler: Handler, batch: int = 10) -> Counter[str]:
         """Take up to one batch. Call again until it returns nothing."""
         out: Counter[str] = Counter()
-        async with self._client.get_queue_receiver(self._queue) as receiver:
-            for m in await receiver.receive_messages(max_message_count=batch, max_wait_time=5):
-                try:
-                    await handler(decode(str(m)))
-                except CannotPost as err:
-                    await receiver.dead_letter_message(m, reason="CannotPost",
-                                                       error_description=str(err))  # fmt: skip
-                    out["dead_lettered"] += 1
-                except Exception:
-                    logger.exception("posting failed, try %s", (m.delivery_count or 0) + 1)
-                    await receiver.abandon_message(m)
-                    out["put_back"] += 1
-                else:
-                    await receiver.complete_message(m)
-                    out["done"] += 1
+        receiver = self._receiver
+        for m in await receiver.receive_messages(max_message_count=batch, max_wait_time=5):
+            try:
+                await handler(decode(str(m)))
+            except CannotPost as err:
+                await receiver.dead_letter_message(
+                    m, reason="CannotPost", error_description=str(err)
+                )
+                out["dead_lettered"] += 1
+            except Exception:
+                logger.exception("posting failed, try %s", (m.delivery_count or 0) + 1)
+                await receiver.abandon_message(m)
+                out["put_back"] += 1
+            else:
+                await receiver.complete_message(m)
+                out["done"] += 1
         return out
 
     async def dead_letters(self) -> list[tuple[str, str]]:
@@ -112,13 +121,12 @@ class ServiceBusQueue:
             self._client.get_queue_receiver(
                 self._queue, sub_queue=ServiceBusSubQueue.DEAD_LETTER
             ) as receiver,
-            self._client.get_queue_sender(self._queue) as sender,
         ):
             for m in await receiver.receive_messages(max_message_count=100, max_wait_time=5):
                 if str(m) == encode(invoice_id):
                     # Send first, then remove: a crash between the two leaves an extra message,
                     # never a missing one.
-                    await sender.send_messages(ServiceBusMessage(str(m)))
+                    await self.send([invoice_id])
                     await receiver.complete_message(m)
                     n += 1
                 else:
