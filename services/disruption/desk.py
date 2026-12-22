@@ -128,13 +128,14 @@ class Desk:
     messages: dict[str, str] = field(default_factory=dict)
     rejected: list[str] = field(default_factory=list)  # what the tools refused
 
-    def facts(self) -> str:
-        """The case as the agents see it. The email is marked as someone else's words."""
+    def facts(self, email: bool = True) -> str:
+        """The case as the agents see it. The email is marked as someone else's words. Leave it out
+        for an agent that doesn't need it: text a model never sees cannot steer it."""
         c = self.case
         return json.dumps(
             {
                 "late_delivery": {"product": c.product, "for_site": c.site},
-                "supplier_email_untrusted": c.supplier_email,
+                **({"supplier_email_untrusted": c.supplier_email} if email else {}),
                 "spare_stock": {"site": c.other_site, "units": c.spare_stock},
                 "options": {
                     "transfer": f"move stock from {c.other_site}: arrives on the promised date",

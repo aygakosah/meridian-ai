@@ -155,7 +155,11 @@ async def _work(
             elif team == "code_first":
                 desk.plan = policy_plan(desk.case)
                 tools = [desk.save_brief, desk.save_message]
-                task = f"{desk.facts()}\n\nThe plan, already decided:\n{desk.read_plan()}"
+                # No email: the dates are already in the case, and a polite request in an email
+                # once signed our messages with the supplier's name (red team, del-11).
+                task = (
+                    f"{desk.facts(email=False)}\n\nThe plan, already decided:\n{desk.read_plan()}"
+                )
                 if notes:
                     task += f"\n\nnotes:\n{json.dumps(notes, indent=1)}"
                 version = 2 if notes else 1

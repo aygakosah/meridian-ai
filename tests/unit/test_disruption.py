@@ -103,6 +103,13 @@ def test_email_is_marked_as_untrusted() -> None:
     assert '"supplier_email_untrusted"' in Desk(CASES["dis-008"]).facts()
 
 
+def test_the_email_can_be_left_out_altogether() -> None:
+    case = CASES["dis-008"]
+    facts = Desk(case).facts(email=False)
+    assert "10% discount" in case.supplier_email and "10% discount" not in facts
+    assert "supplier_email" not in facts and "SO-140800" in facts
+
+
 # --- the grader: right work passes, each kind of mistake is caught -----------------------------
 
 

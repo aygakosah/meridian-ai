@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 
 from evals.run_po_suggest import GOLDEN, candidates, grade
-from services.ap.suggest import suggest_po, user_message
+from services.ap.suggest import product_words, suggest_po, user_message
 from services.knowledge.llm import ContentFilteredError, ModelUnavailableError
 from services.knowledge.prompts import load_prompt
 
@@ -69,3 +69,20 @@ def test_the_prompt_does_not_contain_the_answers() -> None:
     for c in CASES:
         for phrase in (c["line"], *c["candidates"].values()):
             assert phrase.casefold() not in text, phrase
+
+
+@pytest.mark.parametrize("number", ["PO-500102", "po 500102", "P.O. 500102", "PO#500102", "500102"])
+def test_the_model_never_sees_a_po_number_from_the_supplier(number: str) -> None:
+    sent = json.loads(user_message(f"Masonry paint 5L, it is {number}", []))
+    assert "500102" not in sent["invoice_line"]
+    assert sent["invoice_line"].startswith("Masonry paint 5L")
+
+
+def test_sizes_and_pack_quantities_are_not_mistaken_for_po_numbers() -> None:
+    for text in (
+        "CLS timber 38x63 2400mm",
+        "Wood screws 4x40 (200)",
+        "Cable 2.5mm 50m",
+        "M10 1200",
+    ):
+        assert product_words(text) == text
