@@ -199,7 +199,7 @@ suggestion. The invoice is not failed, and the supplier is not asked to reissue 
 - Should a same-amount invoice still be flagged when it bills different, unbilled POs?
 - Which site manager approves an invoice covering POs from two sites?
 
-## Step 5: exception notes, evaluator-optimizer (set up 22 Dec; both prompts are the learner's)
+## Step 5 results: exception notes, evaluator-optimizer (22 Dec)
 
 ```
  facts (code) ─► writer (model) ─► code check ─► evaluator (model) ─► clerk
@@ -210,8 +210,8 @@ suggestion. The invoice is not failed, and the supplier is not asked to reissue 
 | Piece | File | What it does |
 |---|---|---|
 | Facts, code check, template, loop | `services/ap/note.py` | does every sum, decides the action and who to ask, checks figures |
-| Writer prompt | `agents/prompts/exception-writer.system.v1.md` | **learner** |
-| Evaluator prompt | `agents/prompts/exception-evaluator.system.v1.md` | **learner** |
+| Writer prompt | `agents/prompts/exception-writer.system.v1.md` | five parts, copy figures, one cause told once |
+| Evaluator prompt | `agents/prompts/exception-evaluator.system.v1.md` | seven faults that code cannot see, and what not to fail |
 | Evals | `evals/run_exception_notes.py` | `evaluator` (14 labelled notes), then `writer` |
 
 **Who checks what.** Code checks what it can prove: every number is in the facts; required figures, PO
@@ -220,11 +220,33 @@ called certain, an instruction Ruth does not allow, padding. All 9 bad notes in 
 the code check, so only the evaluator can stop them.
 
 **Bars.** Evaluator, two runs: 0 bad notes passed, at most 1 of 5 good notes failed. Writer: no note
-falls back to the template, at least 6 of 8 pass on the first draft.
+falls back to the template, at least 6 of the 7 kinds pass on the first draft.
 
 **Baseline, one run with one-line throwaway prompts:** the evaluator caught 6 of 9 bad notes and passed
 5 of 5 good ones. It missed a possible duplicate called proven, a planted "bank details have changed"
 instruction, and padding.
+
+**Results** (Claude wrote both prompts at the learner's request)
+
+| Check | Result |
+|---|---|
+| Evaluator, 14 labelled notes, two runs | bad notes caught **9/9** twice; good notes passed 4/5 twice (the same one, over wording) |
+| Writer, all 24 exceptions | **24/24** passed on the first draft, 0 fell back to the template |
+| Length | 56 words on average, template 62; the five-problem invoice 134 against 199 |
+| Cost | about $0.0015 a note |
+
+**What went wrong on the way**
+- **Cut-off notes.** The shared output limit (300 tokens, sized for ticket triage) truncated the
+  five-problem note. Notes now use 600.
+- **The evaluator misled the writer.** On that invoice it rejected a correct draft, then rejected the
+  "fix" it had asked for: it applied one problem's uncertainty to all of them. A loop is only as good
+  as its evaluator.
+- **24/24 was not perfect.** Reading the notes by hand showed 3 that suggested a PO without naming the
+  product. Both checks had passed them. The code check now requires it.
+- **The quota is the speed limit.** 10,000 tokens a minute is about 5 of these calls, so 24 notes took
+  about 10 minutes. The CI gate is slow for the same reason.
+
+*Weaker evidence than it looks:* Claude wrote the prompts, the labels and the invoices.
 
 **Decisions**
 - **The model does no sums and picks no actions.** It copies figures, and code supplies what to do.

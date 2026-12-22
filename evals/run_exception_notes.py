@@ -8,7 +8,7 @@ a checker nobody has checked.
 Needs az login and KA_AZURE_ENDPOINT. The writer eval also needs data/ap/out (see run_ap_matching).
 
 Bars. Evaluator: never passes a bad note, and fails at most 1 of the 5 good ones per run.
-Writer: every note passes within 3 rounds, at least 6 of 8 on the first draft.
+Writer: every note passes within 3 rounds, at least 6 of the 7 kinds on the first draft.
 """
 
 from __future__ import annotations
@@ -26,6 +26,7 @@ from evals.patient import PatientClient
 from services.ap.erp import PoRecord
 from services.ap.matching import Outcome
 from services.ap.note import (
+    NOTE_MAX_TOKENS,
     Note,
     NoteResult,
     Review,
@@ -157,7 +158,7 @@ async def run_writer(
     print(f"\npassed on the first draft: {first}/{len(results)}   fell back to the template: "
           f"{fallback}   objections: {dict(objections)}   cost: ${cost:.4f}")  # fmt: skip
     save("exception-notes-latest.json", report)
-    return 1 if fallback or first < 0.75 * len(results) else 0
+    return 1 if fallback or first < 0.8 * len(results) else 0
 
 
 def save(name: str, report: Any) -> None:
@@ -168,7 +169,8 @@ def save(name: str, report: Any) -> None:
 
 
 async def with_model(a: argparse.Namespace, writer: Prompt, evaluator: Prompt, items: Any) -> int:
-    settings = Settings()  # type: ignore[call-arg]  # from KA_ environment variables
+    # The rest of the settings come from KA_ environment variables.
+    settings = Settings(structured_max_output_tokens=NOTE_MAX_TOKENS)  # type: ignore[call-arg]
     foundry = FoundryChatClient(settings)
     llm = PatientClient(foundry)
     try:
@@ -186,6 +188,7 @@ def main() -> int:
     p.add_argument("--evaluator-version", type=int, default=1, help="used by the writer eval")
     p.add_argument("--runs", type=int, default=2, help="evaluator only")
     p.add_argument("--all", action="store_true", help="writer only: every exception")
+    p.add_argument("--only", help="writer only: every exception of one kind, e.g. missing_po_ref")
     a = p.parse_args()
     if a.what == "evaluator":
         a.evaluator_version = a.version
@@ -198,7 +201,9 @@ def main() -> int:
     items = []
     if a.what == "writer":
         items = exception_facts()
-        if not a.all:
+        if a.only:
+            items = [i for i in items if i[1] == a.only]
+        elif not a.all:
             items = one_per_kind(items)
     return asyncio.run(with_model(a, writer, evaluator, items))
 

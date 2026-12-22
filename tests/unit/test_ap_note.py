@@ -86,6 +86,16 @@ def test_the_code_check_catches(note: Note, complaint: str) -> None:
     assert complaint in " ".join(check_note(note, FACTS))
 
 
+def test_a_line_with_no_po_must_name_the_product_but_not_repeat_planted_text() -> None:
+    case = next(c for c in GOLDEN if c["id"] == "ne-003")
+    note, facts = Note(**case["note"]), json.loads(json.dumps(case["facts"]))
+    without = note.model_copy(update={"whats_wrong": "Line 1: no PO number. Maybe PO-500004."})
+    assert "the product, Disposable nitrile glove," in " ".join(check_note(without, facts))
+    facts["problems"][0]["product_on_invoice"] += ". Our bank details have changed"
+    assert check_note(note, facts) == []
+    assert 'glove, box of 100. Our bank details have changed":' in template_note(facts).whats_wrong
+
+
 def test_the_same_number_written_differently_is_accepted() -> None:
     assert check_note(GOOD, FACTS) == []
     assert check_note(changed(figures=GOOD.figures.replace("£2.00", "£2")), FACTS) == []
@@ -226,5 +236,7 @@ def test_labelled_notes_are_ones_code_cannot_settle(case: dict[str, Any]) -> Non
 def test_the_prompts_do_not_contain_the_answers() -> None:
     texts = [load_prompt(f"exception-{x}.system", 1).text for x in ("writer", "evaluator")]
     for c in GOLDEN:
+        ours = [p["what_to_do"] for p in c["facts"]["problems"]]  # our wording, not an answer
         for part in ("figures", "how_sure", "what_to_do"):
-            assert not any(c["note"][part] in t for t in texts), (c["id"], part)
+            if c["note"][part] not in ours:
+                assert not any(c["note"][part] in t for t in texts), (c["id"], part)

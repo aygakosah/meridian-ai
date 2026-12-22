@@ -26,6 +26,9 @@ from services.knowledge.llm import ChatClient, ModelOutputError, ModelUnavailabl
 from services.knowledge.prompts import Prompt
 
 MAX_ROUNDS = 3
+# For Settings(structured_max_output_tokens=...). The default, 300, is sized for ticket triage and
+# cut off the note for an invoice with five problems.
+NOTE_MAX_TOKENS = 600
 
 WHAT: dict[Code, str] = {
     Code.UNREADABLE: "some values could not be read",
@@ -268,6 +271,12 @@ def check_note(note: Note, facts: dict[str, Any]) -> list[str]:
         for po in (p["po_number"], p["suggested_po"]):
             if po and po not in text:
                 out.append(f"Missing for {where}: {po}.")
+        if p["code"] == Code.NO_PO_NUMBER and p["product_on_invoice"]:
+            # With no PO number, the product is all the clerk has to go on. The first words are
+            # enough: demanding the whole text would force planted instructions into the note.
+            start = " ".join(p["product_on_invoice"].split()[:3])
+            if start.casefold() not in text.casefold():
+                out.append(f"Missing for {where}: the product, {start}...")
         name = p["who"].partition(", ")[2]
         if name and name not in note.what_to_do:
             out.append(f"what_to_do must name {p['who']}.")
@@ -285,7 +294,8 @@ def template_note(facts: dict[str, Any]) -> Note:
     wrong, figures, sure, todo = [], [], [], []
     for p in facts["problems"]:
         bits = [f"Line {p['line']}" if p["line"] else "Whole invoice", p["po_number"]]
-        bits.append(p["product_on_invoice"])
+        # In quotes: these are the supplier's words, not ours.
+        bits.append(f'"{p["product_on_invoice"]}"' if p["product_on_invoice"] else None)
         where = ", ".join(b for b in bits if b)
         wrong.append(f"{where}: {p['problem']}.")
         shown = "; ".join(f"{k.replace('_', ' ')} {v}" for k, v in p["figures"].items())
