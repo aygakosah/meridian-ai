@@ -2,6 +2,20 @@
 
 All notable changes, one entry per weekly tag. Format: [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.7.0] - 2026-12-22 (Week 7)
+### Added
+- **Supplier invoice automation** (`services/ap/`): reading (Document Intelligence prebuilt-invoice), matching under the Financial Controller's rules with one worker per line, PO suggestions, exception notes (writer, code check, evaluator, template fallback), durable approval over £5,000, posting that cannot happen twice.
+- **AP state in Postgres** (`data/ap/`): audit trail the service cannot edit, a database constraint against unapproved payments, transactional outbox.
+- **Service Bus** queue with dead-lettering and replay (`infra/envs/dev/ap.tf`, Basic tier, Entra only).
+- Prompts `po-suggest.system`, `exception-writer.system`, `exception-evaluator.system` v1; evals for reading, matching, suggestions, notes and the whole pipeline; integration tests on real Postgres in CI.
+- ROI paper, runbook, UX notes, Financial Controller follow-up, Week 7 learning guide.
+### Changed
+- gpt-4.1-mini quota 10K to 50K tokens a minute (free): the CI eval gate went from 17 to 6 minutes.
+- PROGRESS.md follows a shorter plan (Weeks 7 to 9 by 31 December).
+### Known limitations
+- Tested on clean synthetic PDFs only. The approval API is not deployed and has no screen.
+- AP evals run by hand, not in CI.
+
 ## [0.6.0] - 2026-12-16 (Week 6)
 ### Added
 - **Synthetic ERP** in Azure Database for PostgreSQL (Burstable B1ms, Entra only; `infra/envs/dev/erp.tf`): seeded generator, `reporting` views, `erp_reader` role (`data/erp/`).

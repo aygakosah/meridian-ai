@@ -22,6 +22,7 @@ from azure.identity.aio import AzureCliCredential
 from data.erp.load import connect as admin
 from evals.run_ap_extraction import OUT, extract_all
 from services.ap.db import ApSettings, connect
+from services.ap.extract import ExtractedInvoice
 from services.ap.queue import MAX_DELIVERIES, ServiceBusQueue
 from services.ap.store import Conn, rows
 from services.ap.worker import one_pass
@@ -47,6 +48,24 @@ def check(what: str, got: Any, want: Any) -> None:
     )
 
 
+def by_supplier(ids: list[str], invoices: dict[str, ExtractedInvoice]) -> list[list[str]]:
+    """Batches that can run at the same time. Order matters within a supplier (which one is the
+    duplicate?), not between suppliers."""
+    suppliers: dict[str | None, list[str]] = {}
+    for i in ids:
+        suppliers.setdefault(invoices[i].supplier_name, []).append(i)
+    return list(suppliers.values())
+
+
+def clear() -> None:
+    """Empty the dev AP tables and add the made-up approvers."""
+    with admin() as conn:
+        conn.execute(
+            "TRUNCATE ap.invoices, ap.billed, ap.postings, ap.outbox, ap.events, ap.approvers"
+        )
+        conn.cursor().executemany("INSERT INTO ap.approvers VALUES (%s, %s, %s, %s)", APPROVERS)
+
+
 async def one(conn: Conn, query: str) -> Any:
     [r] = await rows(conn, query)
     return next(iter(r.values()))
@@ -62,17 +81,13 @@ async def live(
     ids = [json.loads(x)["invoice_id"] for x in (OUT / "ground_truth.jsonl").open(encoding="utf-8")]
     invoices = await extract_all(ids, False, 4)
     start = time.perf_counter()
-    # Order matters within a supplier (which one is the duplicate?), not between suppliers.
-    suppliers: dict[str | None, list[str]] = {}
-    for i in ids:
-        suppliers.setdefault(invoices[i].supplier_name, []).append(i)
 
     async def take_in(mine: list[str]) -> None:
         async with connect(s, credential) as own:
             for i in mine:
                 await intake(own, i, invoices[i], ANCHOR)
 
-    await asyncio.gather(*(take_in(mine) for mine in suppliers.values()))
+    await asyncio.gather(*(take_in(mine) for mine in by_supplier(ids, invoices)))
     print(f"      100 invoices checked and saved in {time.perf_counter() - start:.0f} s")
 
     start = time.perf_counter()
@@ -146,11 +161,7 @@ async def ignore(_: str) -> None: ...
 
 
 async def main() -> int:
-    with admin() as conn:
-        conn.execute(
-            "TRUNCATE ap.invoices, ap.billed, ap.postings, ap.outbox, ap.events, ap.approvers"
-        )
-        conn.cursor().executemany("INSERT INTO ap.approvers VALUES (%s, %s, %s, %s)", APPROVERS)
+    clear()
     s = ApSettings()  # type: ignore[call-arg]  # from AP_ environment variables
     async with AzureCliCredential() as credential:
         queue = ServiceBusQueue(s.servicebus, s.queue, credential)

@@ -16,10 +16,20 @@ from data.ap.generate import generate_ap
 from evals.run_ap_matching import run_all
 from services.ap.app import create_app
 from services.ap.extract import ExtractedInvoice
+from services.ap.note import NoteResult, build_facts, template_note
 from services.ap.queue import MAX_DELIVERIES, decode, encode, send_waiting
 from services.ap.store import Conn, PgErp, rows
 from services.ap.worker import one_pass
-from services.ap.workflow import CannotPost, Refused, decide, escalate, intake, post, waiting_for
+from services.ap.workflow import (
+    CannotPost,
+    Refused,
+    decide,
+    escalate,
+    intake,
+    post,
+    save_note,
+    waiting_for,
+)
 from services.knowledge.auth import AuthError, User
 from tests.integration.conftest import ANCHOR, Opener, run
 
@@ -150,6 +160,23 @@ def test_a_held_invoice_is_checked_again_from_its_first_day(opened: Opener) -> N
             d = await intake(conn, i, as_read(held), later)
             assert d and [f.code.value for f in d.findings] == ["not_received_overdue"]
             assert await status(conn, i) == "exception"
+
+    run(go())
+
+
+def test_a_note_is_saved_only_while_the_invoice_needs_a_clerk(opened: Opener) -> None:
+    async def go() -> None:
+        async with opened() as conn:
+            bad = pick("price_over", large=False)
+            d = await intake(conn, bad["invoice_id"], as_read(bad), ANCHOR)
+            assert d
+            note = template_note(build_facts(as_read(bad), d))
+            result = NoteResult(note, "template", 0, ())
+            assert await save_note(conn, bad["invoice_id"], result)
+            [r] = await rows(conn, "SELECT note FROM ap.invoices")
+            assert r["note"] == note.model_dump()
+            fine = await take_in(conn, SMALL)
+            assert not await save_note(conn, fine, result)
 
     run(go())
 

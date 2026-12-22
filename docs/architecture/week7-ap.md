@@ -315,3 +315,25 @@ formatted in one place.
 - The approval API is tested but not deployed. It needs an app registration with `Invoices.Approve`,
   a screen, and a managed identity for the worker with rights on this one queue.
 - Reminders to approvers, and the clerk's buttons for exceptions.
+
+## Step 7 results: 100 invoices end to end (22 Dec)
+
+`uv run python -m evals.run_ap_pipeline`: what Document Intelligence read, matched with live PO
+suggestions, notes written and saved, posted through Service Bus on Azure.
+
+| Measure | Result |
+|---|---|
+| Straight-through rate | **62%** (62 posted; 10 waiting for approval; 4 on hold; 24 with a clerk) |
+| In the right place | 100/100 |
+| Posted but needed a person (guardrail) | **0** |
+| Notes | 24 saved, all written by the model, 23 on the first draft |
+| Cost per invoice | £0.0076 to read, $0.0004 for the models: **under 1p** |
+| Time | 90 s for all 100 (51 s to check and write notes, the rest to post) |
+
+Reading was cached from step 2, so its time is not included. Its cost is.
+
+**62% is a test result, not a forecast.** The share of problem invoices was chosen by us (28 of 100 are
+not clean), and the PDFs are clean.
+
+Business documents: [ROI](../product/roi-ap-automation.md), [runbook](../field/runbook-ap-automation.md),
+[UX notes](../product/ux-notes-ap-exceptions.md). Learning guide: [Week 7](../learning/week-7-explained.md).

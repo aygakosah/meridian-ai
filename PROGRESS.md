@@ -1,7 +1,7 @@
 # Progress
 Current week: 7 IN PROGRESS (AP automation, started 21 Dec) | learner prepares AI-103 separately (practice assessment still owed) | DB: stop when idle (auto-starts after 7 days) | Phase: 2 – Agents and automation | Mode: teach
 
-## Week 7 (18–24 Jan, started early 21 Dec): AP automation, patterns 8 + 9. IN PROGRESS
+## Week 7 (18–24 Jan, started early 21 Dec): AP automation, patterns 8 + 9. DONE (22 Dec), v0.7.0 to tag after merge
 Plan: docs/architecture/week7-ap.md. Decision (learner, 21 Dec): approvals as **state in Postgres + Service Bus** (option C), not AF checkpoints or Durable Functions.
 - [x] Step 1: seeded synthetic invoices (data/ap/): 100 one-page PDFs, 2 layouts, 214 AP POs loaded with the ERP (new `received_qty` column), ground_truth.jsonl. Planted: price_over 6, price_rounding 4, qty_over_received 5, not_received 4, unknown_po 3, missing_po_ref 5, duplicate 3, arithmetic 2; 68 clean (11 over £5k)
 - [x] Step 2: extraction (prebuilt-invoice) + field-accuracy eval: 94/100 → **100/100** after `locale="en-GB"` (5 dates read US-style at 0.98 confidence) and first-line supplier name. Confidence does not predict errors (0.8 cut-off: 2/12 caught, 329 false alarms), so not used for routing
@@ -10,7 +10,9 @@ Plan: docs/architecture/week7-ap.md. Decision (learner, 21 Dec): approvals as **
 - [x] Step 5: exception notes, evaluator-optimizer (22 Dec): facts and sums in code, writer → code check → evaluator, max 3 drafts, template fallback. Evaluator 9/9 bad notes caught (twice; one-line baseline 6/9), writer 24/24 on the first draft. Both prompts by Claude at the learner's request
 - **Working mode changed (learner, 22 Dec): speed run.** Claude writes everything; the learner studies the end-of-week guides for the principles. From 1 Jan the learner also starts inference engineering / AI platform engineering
 - [x] Step 6: approval > £5k, Service Bus + DLQ, idempotent posting (22 Dec). Real Postgres in tests and CI (11/11 deliberate breaks caught); live on Azure 13/13 checks (62 straight through + 10 approved = 72 paid, no double payment). Approval API tested, not deployed
-- [ ] Step 7: 100-invoice run (STP rate, accuracy, cost per invoice); ROI model, runbook, exception UX notes (learner)
+- [x] Step 7 (22 Dec): 100 invoices end to end on Azure: STP **62%**, 0 wrongly paid, under 1p an invoice, 90 s. ROI paper (cash alone barely pays back; middle case 14 months including freed time), runbook, UX notes and learning guide (`docs/learning/week-7-explained.md`), all by Claude
+- [ ] Backlog: approval app (registration, screen, deploy), scheduled worker with its own identity, alerts, clerk actions on exceptions, AP evals in CI, blind test of AI note against template with the clerks
+- Owed (learner): **send Ruth's follow-up by Thu 24 Dec**; answer the guide's section 13 out loud, then `/quiz` on Week 7
 - Owed (learner): AI-103 official practice assessment (prepared separately)
 
 ## Week 6 (11–17 Jan, started early 14 Dec): tool-calling agents on ERP data. DONE (v0.6.0, 16 Dec), AI-103 gate owed
