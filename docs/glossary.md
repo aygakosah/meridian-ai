@@ -87,3 +87,14 @@
 - **Deterministic grader:** pass/fail decided by code, so the same input always gets the same verdict.
 - **False positive (grader):** a grader failing a good answer; test graders for these as well as for real failures.
 - **Scale to zero / cold start:** no running copies when idle (£0), at the price of a start-up delay on the next request.
+- **Workflow vs agent:** in a workflow code chooses the next step; in an agent the model does.
+- **Orchestrator-workers / parallelisation:** split a job, do the parts at the same time, combine the results.
+- **Evaluator-optimizer:** one model drafts, another judges, repeated up to a limit.
+- **Durable human-in-the-loop:** waiting for a person is saved state, so it survives restarts.
+- **Straight-through processing (STP):** the share of items handled with nobody involved.
+- **Idempotent:** doing it again changes nothing.
+- **At-least-once delivery:** a queue promises a message arrives, perhaps more than once.
+- **Transactional outbox:** a message saved in the same transaction as the change it describes, and sent afterwards.
+- **Dead-letter queue (DLQ):** where messages go when they can't be handled, with the reason.
+- **Separation of duties:** the person who raises an order can't approve its payment.
+- **Three-way match:** order, delivery and invoice must agree.

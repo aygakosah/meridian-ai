@@ -16,9 +16,12 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
+from psycopg.types.json import Jsonb
+
 from services.ap.erp import number_key
 from services.ap.extract import ExtractedInvoice
 from services.ap.matching import Decision, Outcome, Suggester, check_invoice
+from services.ap.note import NoteResult
 from services.ap.rules import ApRules, add_working_days
 from services.ap.store import (
     Conn,
@@ -122,6 +125,22 @@ async def intake(
         codes = ", ".join(f.code.value for f in d.findings)
         await log(conn, invoice_id, SYSTEM, "checked", before, status, codes)
         return d
+
+
+async def save_note(conn: Conn, invoice_id: str, result: NoteResult) -> bool:
+    """Attach the clerk's note. Written after intake has been saved, so a slow model never holds
+    the supplier's lock. False = the invoice moved on meanwhile, and the note no longer applies."""
+    async with conn.transaction():
+        saved = await row(
+            conn,
+            """UPDATE ap.invoices SET note = %s WHERE invoice_id = %s AND status = 'exception'
+               RETURNING invoice_id""",
+            Jsonb(result.note.model_dump()), invoice_id,
+        )  # fmt: skip
+        if saved:
+            detail = f"written by the {result.source}, {result.rounds} draft(s)"
+            await log(conn, invoice_id, SYSTEM, "note", detail=detail)
+    return saved is not None
 
 
 # --- approval ---------------------------------------------------------------------------------
