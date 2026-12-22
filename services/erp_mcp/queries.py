@@ -9,6 +9,7 @@ from typing import Any, Literal
 from psycopg import sql
 
 from services.erp_mcp.db import Db
+from services.erp_mcp.outside_text import clean_value
 from services.erp_mcp.sql_guard import MAX_ROWS
 
 MAX_AT_RISK = 50
@@ -18,14 +19,15 @@ GroupBy = Literal["site", "carrier", "supplier"]
 
 
 def _clean(row: dict[str, Any]) -> dict[str, Any]:
-    """Make rows JSON-friendly: dates as YYYY-MM-DD, money as float."""
+    """Make rows JSON-friendly: dates as YYYY-MM-DD, money as float. Text is cleaned, because an
+    outsider may have written it and a model will read it."""
     out: dict[str, Any] = {}
     for k, v in row.items():
         if isinstance(v, date):
             v = v.isoformat()
         elif isinstance(v, Decimal):
             v = float(v)
-        out[k] = v
+        out[k] = clean_value(v)
     return out
 
 

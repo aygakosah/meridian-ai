@@ -63,6 +63,11 @@ resource "azurerm_container_app" "knowledge" {
         name  = "AZURE_CLIENT_ID"
         value = azurerm_user_assigned_identity.knowledge.client_id
       }
+      env {
+        # Traces (services/telemetry.py). Not a secret: the resource only accepts Entra identities.
+        name  = "APPLICATIONINSIGHTS_CONNECTION_STRING"
+        value = azurerm_application_insights.dev.connection_string
+      }
     }
   }
 

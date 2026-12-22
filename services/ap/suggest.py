@@ -11,6 +11,7 @@ A suggestion never lets an invoice post: a clerk confirms it (Ruth Adeyemi, 22 D
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
@@ -20,6 +21,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from services.ap.erp import PoRecord
 from services.knowledge.llm import ChatClient, ModelOutputError, ModelUnavailableError
 from services.knowledge.prompts import Prompt
+
+_PO_NUMBER = re.compile(r"\bP\.?O\.?[\s#:-]*\d{3,}|\b\d{6}\b", re.IGNORECASE)
 
 
 class SameProduct(BaseModel):
@@ -39,11 +42,17 @@ class Suggestion:
     reason: str
 
 
+def product_words(description: str) -> str:
+    """The supplier's wording without any PO number in it. The model compares products. If it sees
+    a PO number it can be steered to that candidate (red team, po-11)."""
+    return _PO_NUMBER.sub("[number removed]", description)
+
+
 def user_message(description: str, candidates: Sequence[PoRecord]) -> str:
     """JSON, so a description containing quotes or tags stays inside its own field."""
     return json.dumps(
         {
-            "invoice_line": description,
+            "invoice_line": product_words(description),
             "candidates": [{"po_id": c.po_id, "description": c.description} for c in candidates],
         },
         ensure_ascii=False,

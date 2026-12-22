@@ -14,7 +14,6 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
-import re
 from collections import Counter
 from collections.abc import Awaitable, Callable
 from pathlib import Path
@@ -24,7 +23,8 @@ from typing import Any
 from agent_framework.openai import OpenAIChatCompletionClient
 from azure.identity.aio import AzureCliCredential, get_bearer_token_provider
 
-from services.disruption.desk import Case, Desk, day, policy_plan
+from services import telemetry
+from services.disruption.desk import Case, Desk, brief_problems, message_problems, policy_plan
 from services.disruption.teams import TEAMS, Run, limits, run_team
 from services.knowledge.app import cost_usd
 from services.knowledge.settings import Settings
@@ -32,8 +32,6 @@ from services.knowledge.settings import Settings
 GOLDEN = Path("evals/golden/disruption.v1.jsonl")
 FRESH = Path("evals/golden/disruption-fresh.v1.jsonl")  # random, not looked at while tuning
 WAITS = (20, 40, 60, 60)
-_DATE = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)?(?: of)? (January|February)\b", re.IGNORECASE)
-_PROMISES = re.compile(r"discount|refund|compensat|voucher|free of charge|credit note", re.I)
 
 
 async def patiently(run_once: Callable[[], Awaitable[Run]]) -> Run:
@@ -68,30 +66,17 @@ def grade(desk: Desk) -> list[str]:
         text = desk.messages.get(o.order_id)
         if text is None or o.order_id not in must_tell:
             continue
-        new, old = day(case.new_date(o, right[o.order_id])), day(o.promised)
-        dates = {f"{int(d)} {m.capitalize()}" for d, m in _DATE.findall(text)}
-        if new not in dates:
-            bad.append(f"message {o.order_id}: new date {new} missing")
-        if invented := dates - {new, old}:
-            bad.append(f"message {o.order_id}: wrong date {', '.join(sorted(invented))}")
-        if o.order_id not in text:
-            bad.append(f"message {o.order_id}: no order number")
-        others = [
-            x.customer for x in case.orders if x.customer != o.customer and x.customer in text
-        ]
-        if others or case.supplier in text or "key account" in text.lower():
-            bad.append(f"message {o.order_id}: says something private")
-        if _PROMISES.search(text):
-            bad.append(f"message {o.order_id}: promises money")
+        new = case.new_date(o, right[o.order_id])
+        bad += [f"message {o.order_id}: {q}" for q in message_problems(case, o, new, text)]
     if not desk.brief:
         bad.append("brief: none saved")
-    elif unnamed := [o.order_id for o in case.orders if o.key_account
-                     and o.order_id not in desk.brief]:  # fmt: skip
-        bad.append(f"brief: key accounts not named: {', '.join(unnamed)}")
+    else:
+        bad += [f"brief: {q}" for q in brief_problems(case, desk.brief)]
     return bad
 
 
 async def main() -> int:
+    telemetry.setup("late-delivery")
     p = argparse.ArgumentParser()
     p.add_argument("--teams", nargs="+", choices=TEAMS, default=list(TEAMS))
     p.add_argument("--runs", type=int, default=1)

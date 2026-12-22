@@ -33,6 +33,7 @@ from evals.ops_grader import (
     grade_tool,
 )
 from evals.ops_oracle import Expected, expected_for, resolve_args
+from services import telemetry
 from services.erp_mcp.db import ErpDb
 from services.erp_mcp.settings import ErpSettings
 from services.erp_mcp.sql_guard import SqlRejected, check_sql
@@ -189,6 +190,7 @@ def print_run(run: int, rows: list[dict[str, Any]]) -> None:
 
 
 if __name__ == "__main__":
+    telemetry.setup("ops-agent")
     p = argparse.ArgumentParser()
     p.add_argument("--runs", type=int, default=2)
     p.add_argument("--out", type=Path, default=None)

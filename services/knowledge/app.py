@@ -14,8 +14,10 @@ from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from pydantic import BaseModel, Field
 
+from services import telemetry
 from services.knowledge.ask import answer_question
 from services.knowledge.auth import (
     Authenticator,
@@ -189,6 +191,8 @@ def create_app(
                 real_tokens.close()
 
     app = FastAPI(title="Meridian knowledge assistant", lifespan=lifespan)
+    if telemetry.setup("knowledge"):
+        FastAPIInstrumentor.instrument_app(app, excluded_urls="health")
 
     def get_client(request: Request) -> ChatClient:
         result: ChatClient = request.app.state.client
@@ -240,7 +244,9 @@ def create_app(
         strong = decision.route == "strong"
         deployment = cfg.strong_deployment if strong else cfg.deployment
         try:
-            result = await answer_question(llm, prompt, body.question, deployment)
+            with telemetry.task("general_question", route=decision.route) as t:
+                result = await answer_question(llm, prompt, body.question, deployment)
+                t.outcome = result.guard
         except ModelUnavailableError as err:
             logger.warning("model unavailable: %s", err)
             raise HTTPException(status_code=503, detail="Model busy, try again shortly") from err
@@ -252,7 +258,7 @@ def create_app(
             ) from err
 
         cost = cost_usd(result.input_tokens, result.output_tokens, cfg, strong=strong)
-        # One structured line per call (OpenTelemetry GenAI traces replace this in Week 9).
+        # The audit trail: one line per call. Traces hold the rest (services/telemetry.py).
         # The question and answer are NOT logged: they may contain personal data.
         logger.info(
             "llm_call user=%s route=%s reason=%r guard=%s prompt=%s v%d model=%s in=%d out=%d "
@@ -305,24 +311,26 @@ def create_app(
                 status_code=503, detail="Could not check your document access, try again shortly"
             ) from err
         try:
-            if cfg.agentic_retrieval:
-                plan = await plan_searches(
-                    llm, request.app.state.planner_prompt, body.question, cfg.deployment
+            with telemetry.task("document_question", agentic=cfg.agentic_retrieval) as t:
+                if cfg.agentic_retrieval:
+                    plan = await plan_searches(
+                        llm, request.app.state.planner_prompt, body.question, cfg.deployment
+                    )
+                    sources = await retrieve_planned(
+                        retriever, plan, user_token, cfg.agentic_max_sources
+                    )
+                else:
+                    plan = None
+                    sources = await retriever.retrieve(body.question, user_token)
+                result = await answer_question(
+                    llm,
+                    prompt,
+                    body.question,
+                    cfg.deployment,
+                    user=build_user_message(sources, body.question),
+                    checks=grounded_checks(body.question, sources),
                 )
-                sources = await retrieve_planned(
-                    retriever, plan, user_token, cfg.agentic_max_sources
-                )
-            else:
-                plan = None
-                sources = await retriever.retrieve(body.question, user_token)
-            result = await answer_question(
-                llm,
-                prompt,
-                body.question,
-                cfg.deployment,
-                user=build_user_message(sources, body.question),
-                checks=grounded_checks(body.question, sources),
-            )
+                t.outcome = result.guard
         except (ModelUnavailableError, SearchUnavailableError) as err:
             # Never fall back to answering without sources: that is the 2025 chatbot.
             logger.warning("knowledge ask unavailable: %s", err)
@@ -396,7 +404,9 @@ def create_app(
         cfg: Annotated[Settings, Depends(get_settings)],
     ) -> TriageOut:
         try:
-            result = await triage_email(llm, prompt, body.email)
+            with telemetry.task("ticket_triage") as t:
+                result = await triage_email(llm, prompt, body.email)
+                t.outcome = "needs_human" if result.value.needs_human else "ok"
         except ModelUnavailableError as err:
             logger.warning("model unavailable: %s", err)
             raise HTTPException(status_code=503, detail="Model busy, try again shortly") from err

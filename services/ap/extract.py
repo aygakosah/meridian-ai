@@ -21,6 +21,9 @@ from azure.ai.documentintelligence.models import (
 )
 from pydantic import BaseModel, Field
 
+from services import telemetry
+
+USD_PER_PAGE = 0.01  # prebuilt models, UK South list price, $10 per 1,000 pages
 MODEL_ID = "prebuilt-invoice"
 # Without it, 05/12/2026 is read as 12 May (US order) at 98% confidence: 5 of 100 invoices
 # in the first eval run, 21 Dec. Every Meridian supplier is British.
@@ -145,10 +148,13 @@ def from_result(result: AnalyzeResult) -> ExtractedInvoice:
 
 
 async def analyse(client: DocumentIntelligenceClient, pdf: bytes) -> AnalyzeResult:
-    poller = await client.begin_analyze_document(
-        MODEL_ID, AnalyzeDocumentRequest(bytes_source=pdf), locale=LOCALE
-    )
-    result: AnalyzeResult = await poller.result()
+    with telemetry.step("read invoice") as span:
+        poller = await client.begin_analyze_document(
+            MODEL_ID, AnalyzeDocumentRequest(bytes_source=pdf), locale=LOCALE
+        )
+        result: AnalyzeResult = await poller.result()
+        span.set_attribute("meridian.pages", len(result.pages))
+        telemetry.add_cost(len(result.pages) * USD_PER_PAGE)
     return result
 
 

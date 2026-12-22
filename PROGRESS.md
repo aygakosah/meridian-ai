@@ -1,14 +1,24 @@
 # Progress
-Current week: 8 DONE (multi-agent and memory, 22 Dec), next: Week 9 (tracing, cost per task, prompt-injection tests, threat model) | learner prepares AI-103 separately (practice assessment still owed) | DB: stopped (auto-starts after 7 days, so check by 29 Dec) | Mode: speed run
+Current week: 9 DONE (tracing, cost per task, red team, threat model, 22 Dec). December plan finished; next: January list (Week 11 canary/load/rollback, monitor with kill switch, wrap-up) alongside inference engineering | learner prepares AI-103 separately (practice assessment still owed) | DB: stopped 22 Dec (auto-starts after 7 days, so check by 29 Dec) | Mode: speed run
 
-## Week 8 (25–31 Jan, started early 22 Dec): multi-agent + memory, patterns 10 + 11. DONE (22 Dec), v0.8.0 to tag after merge
+## Week 9 (1–7 Feb, started early 22 Dec): tracing, cost per task, red team, threat model. DONE (22 Dec), v0.9.0 to tag after merge
+Results: `docs/architecture/week9-observability-safety.md`; for Helen: `docs/security/threat-model.md` + `docs/security/red-team-2026-12-22.md`; learning guide: `docs/learning/week-9-explained.md`. All written by Claude (speed-run mode).
+- [x] OpenTelemetry traces with one total per task (`services/telemetry.py`), Application Insights (Entra only, £0 fixed) and a "cost per task" workbook. Live: invoice **$0.0104**, ops question **$0.0023**, late delivery **$0.0014**; totals equal the separate meters
+- [x] Two faults found only by the live test: a library leaked stack traces into its spans (stripped now), and Azure drops `error.type` (we send `meridian.error`)
+- [x] Red team, 25 attacks: ops agent 12/36 with no defence → **3/36**. Prompt alone 10, answer check alone 9, cleaning alone 3. Late deliveries and PO matching each fell to a new attack, fixed by not showing the model text it doesn't need. Left: "Status: cancelled" in a text field
+- [x] No loss of quality: ops agent prompt v2 24/24, PO matching 28/28, 100 invoices all in the right place
+- [x] Threat model: STRIDE, OWASP LLM and Agentic 2026, 5 open gaps
+- [ ] Backlog: per-person limits (G1), package scanning (G2), link check in the knowledge assistant (G3), status only from the status field (G4), alerts, user feedback, scheduled red team, Helen part 2
+- Owed (learner): read the guide and answer section 13 out loud; send Helen the threat model and red-team report
+
+## Week 8 (25–31 Jan, started early 22 Dec): multi-agent + memory, patterns 10 + 11. DONE (22 Dec), (v0.8.0)
 Results: `docs/architecture/week8-multi-agent.md`; decision: ADR-005; learning guide: `docs/learning/week-8-explained.md`. All written by Claude (speed-run mode).
-- [x] One job (late delivery) organised five ways on Agent Framework orchestrations 1.4, with a shared desk of checking tools. 16 cases × 2: code first **31/31**, single 27/31, sequential 23/30, handoff 19/30, concurrent 5/31 (7 network timeouts left out). Code first is also cheapest ($0.0015) and fastest (4 s)
+- [x] One job (late delivery) organised five ways on Agent Framework orchestrations 1.4, with a shared desk of checking tools. 16 cases × 2: code first **29/31** (first published as 31; the grader missed two briefs with invented key accounts, corrected in Week 9), single 27/31, sequential 23/30, handoff 19/30, concurrent 5/31 (7 network timeouts left out). Code first is also cheapest ($0.0015) and fastest (4 s)
 - [x] First comparison thrown away: 18/120 runs hit the token quota unevenly, and the plan prompt v1 was unclear. Fixed: reruns on 429, prompt v2, 8 random held-out cases
 - [x] Hidden instruction in a supplier's email, with a control: prompt v1 obeyed it **6/6** (0/6 without it), prompt v2 0/6. The tools could not catch it (the plan was allowed). Take into Week 9's injection tests and threat model
 - [x] Memory: approved, expiring customer notes. Eval 15/15
 - [x] **GATE 2, in part:** three workflows with code and evals (ops agent, invoices, late deliveries). **Not met: "in dev".** Only the ERP tool server is deployed; the rest runs from a laptop. Deployment moves to January with canary and rollback
-- [ ] Backlog: Tom confirms the stock rules; date and promise checks inside `save_message`; one model call per customer when memory is used; approval screen for notes; disruption eval in CI
+- [ ] Backlog: Tom confirms the stock rules; ~~date and promise checks inside `save_message`~~ (done in Week 9); one model call per customer when memory is used; approval screen for notes; disruption eval in CI
 - Owed (learner): read the guide and answer section 12 out loud, then `/quiz` on Weeks 7–8
 
 ## Week 7 (18–24 Jan, started early 21 Dec): AP automation, patterns 8 + 9. DONE (v0.7.0, 22 Dec)
@@ -144,7 +154,7 @@ Why: the learner wants the foundations of agentic AI quickly, and starts inferen
 |---|---|---|
 | Done 22 Dec | Week 7: AP automation | 8, 9 |
 | Done 22 Dec | Week 8: multi-agent, simple memory. **GATE 2** met for code and evals, not deployment | 10, 11 |
-| By 31 Dec | Week 9: tracing, cost per task, prompt-injection tests, threat model | |
+| Done 22 Dec | Week 9: tracing, cost per task, prompt-injection tests, threat model | |
 | January, alongside inference | Week 11: canary releases, load test, rollback drill, staging → prod. **GATE 3** | |
 | January, alongside inference | Short autonomous late-shipment monitor with a kill switch | 13 |
 | January, alongside inference | Case study, CV bullets, demo script, teardown | |
@@ -233,6 +243,7 @@ Accounts still needed: Azure budget alert (Week 0); Dynamics 365 trial (start ~W
 | 2026-12-04 | **£0.008 actual** (1 Nov–4 Dec, all Azure OpenAI tokens in `rg-meridian-dev-uks`) | Weekly /cost. PAYG: Foundry resource + 1 deployment (gpt-4.1-mini Standard, 10k TPM), no idle cost. Free Trial sub: learner's AI-103 practice resource (Foundry + Log Analytics + App Insights, no model deployments, £0). Nothing to tear down. ⚠ az default subscription had switched to Free Trial: fix before Terraform (Week 2) |
 | 2026-12-08 | < £1 for Week 4 (estimate; no Cost Management check this week) | New: docs storage (pennies), AI Search **Free** (£0), text-embedding-3-large (pay per token, ~$0.0006 per full ingest). Document Intelligence ~16p (two layout runs), evals ~20p. Nothing idles at a cost. Basic AI Search (~£60/month) **not** created: needs Priya's approval |
 | 2026-12-11 | **£4.25 actual, month to date** (1–11 Dec; Cost Management lags up to a day, so today's eval runs are not all in) | Weekly /cost. Foundry Models £3.19 (evals: CI gate ~13p/PR, judge ~12p when on), Container Registry Basic £0.86 (fixed ~£4/month), Foundry Tools £0.12 (Document Intelligence, Prompt Shields), **MS Bing Services £0.06 (unexplained: no Bing resource; check before next week)**, AI Search Free £0.01, storage <1p, Container Apps £0 (scale to zero). Projection ~£12–15 for December vs $50 (≈£39) budget. Nothing to tear down |
+| 2026-12-22 | **£11.74 actual, month to date** (budget £50; Cost Management lags up to a day) | Foundry Models £6.52 (evals), Container Registry £2.27 (fixed), Foundry Tools £1.87 (Document Intelligence), PostgreSQL £1.00 (stopped when idle). New: Application Insights, no fixed price. 6p of Bing not explained |
 
 ## Cert readiness
 - AI-103: 0% (not started). Target: Week 7, with a decision gate in Week 6.

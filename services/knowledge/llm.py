@@ -14,6 +14,8 @@ import openai
 from azure.identity.aio import DefaultAzureCredential, get_bearer_token_provider
 from pydantic import BaseModel
 
+from services import telemetry
+from services.knowledge.prompts import label_of
 from services.knowledge.settings import Settings
 
 # Entra ID scope for Azure OpenAI / Foundry models. Tokens are fetched and refreshed for us.
@@ -104,15 +106,24 @@ class FoundryChatClient:
         """`deployment` overrides the default (small) model, e.g. for the router."""
         start = time.perf_counter()
         try:
-            response = await self._client.chat.completions.create(
-                model=deployment or self._deployment,
-                messages=[
-                    {"role": "system", "content": system},
-                    {"role": "user", "content": user},
-                ],
-                temperature=0,
-                max_tokens=self._max_tokens,
-            )
+            model = deployment or self._deployment
+            with telemetry.model_call("chat", model, label_of(system)) as span:
+                response = await self._client.chat.completions.create(
+                    model=model,
+                    messages=[
+                        {"role": "system", "content": system},
+                        {"role": "user", "content": user},
+                    ],
+                    temperature=0,
+                    max_tokens=self._max_tokens,
+                )
+                used = response.usage
+                telemetry.record_usage(
+                    span,
+                    response.model,
+                    used.prompt_tokens if used else 0,
+                    used.completion_tokens if used else 0,
+                )
         except _TEMPORARY_ERRORS as err:
             raise ModelUnavailableError(type(err).__name__) from err
         except openai.BadRequestError as err:
@@ -137,16 +148,25 @@ class FoundryChatClient:
         constrained to match it; the reply comes back as a validated `schema` instance."""
         start = time.perf_counter()
         try:
-            response = await self._client.chat.completions.parse(
-                model=deployment or self._deployment,
-                messages=[
-                    {"role": "system", "content": system},
-                    {"role": "user", "content": user},
-                ],
-                response_format=schema,
-                temperature=0,
-                max_tokens=self._structured_max_tokens,
-            )
+            model = deployment or self._deployment
+            with telemetry.model_call("chat", model, label_of(system)) as span:
+                response = await self._client.chat.completions.parse(
+                    model=model,
+                    messages=[
+                        {"role": "system", "content": system},
+                        {"role": "user", "content": user},
+                    ],
+                    response_format=schema,
+                    temperature=0,
+                    max_tokens=self._structured_max_tokens,
+                )
+                used = response.usage
+                telemetry.record_usage(
+                    span,
+                    response.model,
+                    used.prompt_tokens if used else 0,
+                    used.completion_tokens if used else 0,
+                )
         except _TEMPORARY_ERRORS as err:
             raise ModelUnavailableError(type(err).__name__) from err
         except openai.BadRequestError as err:

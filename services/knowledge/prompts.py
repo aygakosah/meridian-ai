@@ -27,6 +27,18 @@ class Prompt:
     model: str
     text: str
 
+    @property
+    def label(self) -> str:
+        return f"{self.id} v{self.version}"
+
+
+_loaded: dict[str, str] = {}  # prompt text -> label, for the traces
+
+
+def label_of(system: str) -> str:
+    """Which prompt version is this? A correction may have been added at the end."""
+    return next((label for text, label in _loaded.items() if system.startswith(text)), "")
+
 
 def _parse(raw: str, source: Path) -> tuple[dict[str, str], str]:
     lines = raw.splitlines()
@@ -59,4 +71,6 @@ def load_prompt(prompt_id: str, version: int, directory: Path = PROMPTS_DIR) -> 
     if not body:
         raise PromptError(f"{path.name}: prompt body is empty")
 
-    return Prompt(id=prompt_id, version=version, model=meta.get("model", ""), text=body)
+    prompt = Prompt(id=prompt_id, version=version, model=meta.get("model", ""), text=body)
+    _loaded[body] = prompt.label
+    return prompt

@@ -16,6 +16,7 @@ from azure.search.documents.aio import SearchClient
 from azure.search.documents.models import VectorizedQuery
 from openai import APIError, AsyncOpenAI
 
+from services import telemetry
 from services.knowledge.llm import TOKEN_SCOPE, ModelUnavailableError
 from services.knowledge.search_retry import AsyncSearchQueryRetryPolicy
 from services.knowledge.settings import Settings
@@ -89,11 +90,14 @@ class SearchRetriever:
     async def retrieve(self, question: str, user_token: str | None = None) -> list[Source]:
         """user_token: the user's token for Search (OBO). None = public documents only."""
         try:
-            response = await self._embedder.embeddings.create(
-                model=self._settings.embedding_deployment,
-                input=question,
-                dimensions=self._settings.embedding_dimensions,
-            )
+            model = self._settings.embedding_deployment
+            with telemetry.model_call("embeddings", model) as span:
+                response = await self._embedder.embeddings.create(
+                    model=model,
+                    input=question,
+                    dimensions=self._settings.embedding_dimensions,
+                )
+                telemetry.record_usage(span, model, response.usage.prompt_tokens, 0)
         except APIError as err:
             raise ModelUnavailableError(f"embedding: {type(err).__name__}") from err
         query = VectorizedQuery(
@@ -102,16 +106,19 @@ class SearchRetriever:
             fields="content_vector",
         )
         try:
-            results = await self._search.search(
-                search_text=question,
-                vector_queries=[query],
-                filter=RETRIEVAL_FILTER,
-                top=self._settings.top_k,
-                select=_FIELDS,
-                # Never set enable_elevated_read: it bypasses permissions (ADR-003, test C).
-                query_source_authorization=user_token,
-            )
-            return to_sources([dict(r) async for r in results])
+            with telemetry.step("search documents") as span:
+                results = await self._search.search(
+                    search_text=question,
+                    vector_queries=[query],
+                    filter=RETRIEVAL_FILTER,
+                    top=self._settings.top_k,
+                    select=_FIELDS,
+                    # Never set enable_elevated_read: it bypasses permissions (ADR-003, test C).
+                    query_source_authorization=user_token,
+                )
+                sources = to_sources([dict(r) async for r in results])
+                span.set_attribute("meridian.sources", len(sources))
+                return sources
         except AzureError as err:
             raise SearchUnavailableError(type(err).__name__) from err
 

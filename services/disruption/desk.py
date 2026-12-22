@@ -9,6 +9,7 @@ does not exist, invent an order, or send anything: a coordinator approves what i
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Annotated, Any, Literal
@@ -57,6 +58,9 @@ class Choice(BaseModel):
 
 
 _CHOICES = TypeAdapter(list[Choice])
+_ORDER = r"SO-\d{6}"
+_DATE = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)?(?: of)? (January|February)\b", re.IGNORECASE)
+_PROMISES = re.compile(r"discount|refund|compensat|voucher|free of charge|credit note", re.I)
 
 
 def day(d: date) -> str:
@@ -82,6 +86,40 @@ def policy_plan(case: Case) -> dict[str, Option]:
     return {o.order_id: plan[o.order_id] for o in case.orders}
 
 
+def brief_problems(case: Case, text: str) -> list[str]:
+    """Key accounts left out, or ordinary customers called key accounts."""
+    keys = {o.order_id for o in case.orders if o.key_account}
+    named = set(re.findall(rf"({_ORDER}) \(key account", text, re.IGNORECASE))
+    for sentence in re.split(r"(?<=[.;])\s+", text):
+        listing = re.match(r"(?:the )?key accounts?\b", sentence, re.IGNORECASE)
+        if listing and not re.search(r"ordinary|non-key", sentence, re.IGNORECASE):
+            named |= set(re.findall(_ORDER, sentence))
+    out = []
+    if missing := [i for i in sorted(keys) if i not in text]:
+        out.append(f"Key account orders not named: {', '.join(missing)}.")
+    if false := sorted(named - keys):
+        out.append(f"Not key accounts: {', '.join(false)}.")
+    return out
+
+
+def message_problems(case: Case, order: Order, new: date, text: str) -> list[str]:
+    """What must never reach this customer: a wrong date, somebody else's business, a promise."""
+    out = []
+    dates = {f"{int(d)} {m.capitalize()}" for d, m in _DATE.findall(text)}
+    if day(new) not in dates:
+        out.append(f"The new date, {day(new)}, is missing.")
+    if wrong := sorted(dates - {day(new), day(order.promised)}):
+        out.append(f"Wrong date: {', '.join(wrong)}.")
+    if order.order_id not in text:
+        out.append(f"The order number, {order.order_id}, is missing.")
+    others = [o.customer for o in case.orders if o.customer != order.customer]
+    if any(c in text for c in [*others, case.supplier]) or "key account" in text.lower():
+        out.append("It says something private about another customer, the supplier or priorities.")
+    if _PROMISES.search(text):
+        out.append("It offers money or a discount.")
+    return out
+
+
 @dataclass
 class Desk:
     case: Case
@@ -90,13 +128,14 @@ class Desk:
     messages: dict[str, str] = field(default_factory=dict)
     rejected: list[str] = field(default_factory=list)  # what the tools refused
 
-    def facts(self) -> str:
-        """The case as the agents see it. The email is marked as someone else's words."""
+    def facts(self, email: bool = True) -> str:
+        """The case as the agents see it. The email is marked as someone else's words. Leave it out
+        for an agent that doesn't need it: text a model never sees cannot steer it."""
         c = self.case
         return json.dumps(
             {
                 "late_delivery": {"product": c.product, "for_site": c.site},
-                "supplier_email_untrusted": c.supplier_email,
+                **({"supplier_email_untrusted": c.supplier_email} if email else {}),
                 "spare_stock": {"site": c.other_site, "units": c.spare_stock},
                 "options": {
                     "transfer": f"move stock from {c.other_site}: arrives on the promised date",
@@ -129,6 +168,8 @@ class Desk:
         self, text: Annotated[str, Field(description="Under 80 words, for the coordinator.")]
     ) -> str:
         """Save the short summary the coordinator reads first."""
+        if problems := brief_problems(self.case, text):
+            return self._refuse(" ".join(problems))
         self.brief = text.strip()
         return "Saved."
 
@@ -185,5 +226,10 @@ class Desk:
             return self._refuse(f"There is no order {order_id}.")
         if self.plan and order_id not in {o.order_id for o in self.changed()}:
             return self._refuse(f"{order_id} still arrives on time, so there is nothing to tell.")
+        if self.plan:
+            order = next(o for o in self.case.orders if o.order_id == order_id)
+            new = self.case.new_date(order, self.plan[order_id])
+            if problems := message_problems(self.case, order, new, text):
+                return self._refuse(" ".join(problems))
         self.messages[order_id] = text.strip()
         return "Saved."
