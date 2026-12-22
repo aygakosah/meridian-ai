@@ -294,7 +294,7 @@ message: one payment. Two people deciding at once: one decision. All 100 invoice
 payment: 62 posted straight through, 10 after approval, none paid beyond what was received. Breaking
 11 safety rules one at a time: every break was caught.
 
-**Live test on Azure** (`python -m data.ap.live_check`, real Postgres and Service Bus): all 14 checks
+**Live test on Azure** (`python -m data.ap.live_check`, real Postgres and Service Bus): all 13 checks
 passed. 62 paid straight through and 10 after approval. A paid invoice's message sent three more times:
 no extra payment. A message for an unapproved invoice: dead-lettered with its reason, then replayed
 safely after approval. A worker that always breaks: Service Bus gave up after exactly 5 tries.

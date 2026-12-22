@@ -9,7 +9,7 @@ Plan: docs/architecture/week7-ap.md. Decision (learner, 21 Dec): approvals as **
 - [x] Step 4: matching rules + orchestrator-workers (22 Dec): 100/100 in the right place, STP 62%, 0 wrongly posted (also 0 in 4,000 invoices from other seeds). PO-suggestion prompt written by Claude at the learner's request: 14/14 golden and 24/24 catalogue, twice each, 0 wrong
 - [x] Step 5: exception notes, evaluator-optimizer (22 Dec): facts and sums in code, writer → code check → evaluator, max 3 drafts, template fallback. Evaluator 9/9 bad notes caught (twice; one-line baseline 6/9), writer 24/24 on the first draft. Both prompts by Claude at the learner's request
 - **Working mode changed (learner, 22 Dec): speed run.** Claude writes everything; the learner studies the end-of-week guides for the principles. From 1 Jan the learner also starts inference engineering / AI platform engineering
-- [x] Step 6: approval > £5k, Service Bus + DLQ, idempotent posting (22 Dec). Real Postgres in tests and CI (11/11 deliberate breaks caught); live on Azure 14/14 checks (62 straight through + 10 approved = 72 paid, no double payment). Approval API tested, not deployed
+- [x] Step 6: approval > £5k, Service Bus + DLQ, idempotent posting (22 Dec). Real Postgres in tests and CI (11/11 deliberate breaks caught); live on Azure 13/13 checks (62 straight through + 10 approved = 72 paid, no double payment). Approval API tested, not deployed
 - [ ] Step 7: 100-invoice run (STP rate, accuracy, cost per invoice); ROI model, runbook, exception UX notes (learner)
 - Owed (learner): AI-103 official practice assessment (prepared separately)
 
