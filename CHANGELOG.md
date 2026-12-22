@@ -2,6 +2,17 @@
 
 All notable changes, one entry per weekly tag. Format: [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.8.0] - 2026-12-22 (Week 8)
+### Added
+- **Late-delivery assistant** (`services/disruption/`): the same job organised five ways (one agent, sequential, concurrent, handoff, and code deciding with one agent writing), on a shared desk whose tools refuse impossible work. Limits of 30 model calls and 120 s a case.
+- **Comparison eval** (`evals/run_disruption.py`): 8 hand-written and 8 random cases, graded by code. Code first 31 of 31 completed runs, at the lowest cost and time.
+- **Customer memory** (`services/disruption/memory.py`): notes used only after a named person approves them, with expiry and deletion. Eval 15 of 15.
+- ADR-005 on when to use several agents; Week 8 results and learning guide.
+- Dependency `agent-framework-orchestrations` 1.4.
+### Known limitations
+- Not deployed. The rules for sharing out stock are not confirmed by the Operations Director.
+- The checks on customer messages are in the eval, not yet in the tool.
+
 ## [0.7.0] - 2026-12-22 (Week 7)
 ### Added
 - **Supplier invoice automation** (`services/ap/`): reading (Document Intelligence prebuilt-invoice), matching under the Financial Controller's rules with one worker per line, PO suggestions, exception notes (writer, code check, evaluator, template fallback), durable approval over £5,000, posting that cannot happen twice.

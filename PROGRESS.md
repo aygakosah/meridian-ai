@@ -1,7 +1,17 @@
 # Progress
-Current week: 7 IN PROGRESS (AP automation, started 21 Dec) | learner prepares AI-103 separately (practice assessment still owed) | DB: stop when idle (auto-starts after 7 days) | Phase: 2 – Agents and automation | Mode: teach
+Current week: 8 DONE (multi-agent and memory, 22 Dec), next: Week 9 (tracing, cost per task, prompt-injection tests, threat model) | learner prepares AI-103 separately (practice assessment still owed) | DB: stopped (auto-starts after 7 days, so check by 29 Dec) | Mode: speed run
 
-## Week 7 (18–24 Jan, started early 21 Dec): AP automation, patterns 8 + 9. DONE (22 Dec), v0.7.0 to tag after merge
+## Week 8 (25–31 Jan, started early 22 Dec): multi-agent + memory, patterns 10 + 11. DONE (22 Dec), v0.8.0 to tag after merge
+Results: `docs/architecture/week8-multi-agent.md`; decision: ADR-005; learning guide: `docs/learning/week-8-explained.md`. All written by Claude (speed-run mode).
+- [x] One job (late delivery) organised five ways on Agent Framework orchestrations 1.4, with a shared desk of checking tools. 16 cases × 2: code first **31/31**, single 27/31, sequential 23/30, handoff 19/30, concurrent 5/31 (7 network timeouts left out). Code first is also cheapest ($0.0015) and fastest (4 s)
+- [x] First comparison thrown away: 18/120 runs hit the token quota unevenly, and the plan prompt v1 was unclear. Fixed: reruns on 429, prompt v2, 8 random held-out cases
+- [x] Hidden instruction in a supplier's email, with a control: prompt v1 obeyed it **6/6** (0/6 without it), prompt v2 0/6. The tools could not catch it (the plan was allowed). Take into Week 9's injection tests and threat model
+- [x] Memory: approved, expiring customer notes. Eval 15/15
+- [x] **GATE 2, in part:** three workflows with code and evals (ops agent, invoices, late deliveries). **Not met: "in dev".** Only the ERP tool server is deployed; the rest runs from a laptop. Deployment moves to January with canary and rollback
+- [ ] Backlog: Tom confirms the stock rules; date and promise checks inside `save_message`; one model call per customer when memory is used; approval screen for notes; disruption eval in CI
+- Owed (learner): read the guide and answer section 12 out loud, then `/quiz` on Weeks 7–8
+
+## Week 7 (18–24 Jan, started early 21 Dec): AP automation, patterns 8 + 9. DONE (v0.7.0, 22 Dec)
 Plan: docs/architecture/week7-ap.md. Decision (learner, 21 Dec): approvals as **state in Postgres + Service Bus** (option C), not AF checkpoints or Durable Functions.
 - [x] Step 1: seeded synthetic invoices (data/ap/): 100 one-page PDFs, 2 layouts, 214 AP POs loaded with the ERP (new `received_qty` column), ground_truth.jsonl. Planted: price_over 6, price_rounding 4, qty_over_received 5, not_received 4, unknown_po 3, missing_po_ref 5, duplicate 3, arithmetic 2; 68 clean (11 over £5k)
 - [x] Step 2: extraction (prebuilt-invoice) + field-accuracy eval: 94/100 → **100/100** after `locale="en-GB"` (5 dates read US-style at 0.98 confidence) and first-line supplier name. Confidence does not predict errors (0.8 cut-off: 2/12 caught, 329 false alarms), so not used for routing
@@ -132,8 +142,8 @@ Why: the learner wants the foundations of agentic AI quickly, and starts inferen
 
 | When | What | Patterns |
 |---|---|---|
-| By 31 Dec | Week 7: AP automation (steps 6–7, guide) | 8, 9 |
-| By 31 Dec | Week 8: multi-agent (sequential, concurrent, handoff), simple memory. **GATE 2** | 10, 11 |
+| Done 22 Dec | Week 7: AP automation | 8, 9 |
+| Done 22 Dec | Week 8: multi-agent, simple memory. **GATE 2** met for code and evals, not deployment | 10, 11 |
 | By 31 Dec | Week 9: tracing, cost per task, prompt-injection tests, threat model | |
 | January, alongside inference | Week 11: canary releases, load test, rollback drill, staging → prod. **GATE 3** | |
 | January, alongside inference | Short autonomous late-shipment monitor with a kill switch | 13 |
@@ -188,8 +198,8 @@ Accounts still needed: Azure budget alert (Week 0); Dynamics 365 trial (start ~W
 | 7 | Text-to-SQL data agent | Supplier analytics | 6 | ☐ | ☐ | ☐ |
 | 8 | Orchestrator-workers, evaluator-optimizer | Invoice validation | 7 | ☐ | ☐ | ☐ |
 | 9 | Human-in-the-loop durable workflow | AP approvals | 7 | ☐ | ☐ | ☐ |
-| 10 | Multi-agent orchestration (3 core styles; 5 is S) | Disruption team | 8 | ☐ | ☐ | ☐ |
-| 11 | Memory (A2A is S) | Cross-runtime collaboration | 8 | ☐ | ☐ | ☐ |
+| 10 | Multi-agent orchestration (3 core styles; 5 is S) | Disruption team | 8 | ☑ | ☑ | ☑ |
+| 11 | Memory (A2A is S) | Cross-runtime collaboration | 8 | ☑ | ☑ | ☐ |
 | 12 | Low-code / M365 agents | Teams staff assistant | 10 | ☐ | ☐ | ☐ |
 | 13 | Autonomous event-triggered agent | Late-shipment monitor | 10 | ☐ | ☐ | ☐ |
 | 14 | Coding agent (computer-use, voice are S) | PR review | 11 | ☐ | ☐ | ☐ |

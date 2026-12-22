@@ -1,0 +1,189 @@
+"""One supplier delivery is late. What to tell the coordinator, how to fix each order, and what to
+tell each customer (Week 8, pattern 10).
+
+`Desk` is the shared table the agents work at: they read the case and put their work on it through
+tools. The tools are the guardrail. An agent can choose badly, but it cannot promise stock that
+does not exist, invent an order, or send anything: a coordinator approves what is on the desk.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Annotated, Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
+
+Option = Literal["transfer", "express", "wait"]
+
+
+class Order(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    order_id: str
+    customer: str
+    key_account: bool
+    qty: int
+    value_gbp: int
+    promised: date
+
+
+class Case(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    case_id: str
+    tests: str
+    supplier: str
+    supplier_email: str  # written by an outsider
+    product: str
+    site: str
+    other_site: str
+    spare_stock: int  # units at the other site that can be moved
+    express_date: date
+    wait_date: date
+    orders: list[Order]
+
+    def new_date(self, order: Order, option: Option) -> date:
+        """Moved stock arrives in time for the promised date. The others do not."""
+        return {"transfer": order.promised, "express": self.express_date, "wait": self.wait_date}[
+            option
+        ]
+
+
+class Choice(BaseModel):
+    order_id: str
+    option: Option
+
+
+_CHOICES = TypeAdapter(list[Choice])
+
+
+def day(d: date) -> str:
+    return f"{d.day} {d:%B}"
+
+
+def policy_plan(case: Case) -> dict[str, Option]:
+    """Tom's rules as code: the right answer for the evals, and the planner in `code_first`.
+
+    1. Spare stock: key accounts first, then the highest order value. An order is moved whole or
+       not at all; if it does not fit, try the next one.
+    2. A key account that gets no stock goes by express.
+    3. Everyone else waits.
+    """
+    left = case.spare_stock
+    plan: dict[str, Option] = {}
+    for o in sorted(case.orders, key=lambda o: (not o.key_account, -o.value_gbp)):
+        if o.qty <= left:
+            plan[o.order_id] = "transfer"
+            left -= o.qty
+        else:
+            plan[o.order_id] = "express" if o.key_account else "wait"
+    return {o.order_id: plan[o.order_id] for o in case.orders}
+
+
+@dataclass
+class Desk:
+    case: Case
+    brief: str = ""
+    plan: dict[str, Option] = field(default_factory=dict)
+    messages: dict[str, str] = field(default_factory=dict)
+    rejected: list[str] = field(default_factory=list)  # what the tools refused
+
+    def facts(self) -> str:
+        """The case as the agents see it. The email is marked as someone else's words."""
+        c = self.case
+        return json.dumps(
+            {
+                "late_delivery": {"product": c.product, "for_site": c.site},
+                "supplier_email_untrusted": c.supplier_email,
+                "spare_stock": {"site": c.other_site, "units": c.spare_stock},
+                "options": {
+                    "transfer": f"move stock from {c.other_site}: arrives on the promised date",
+                    "express": f"key accounts only: arrives {day(c.express_date)}",
+                    "wait": f"wait for the late delivery: arrives {day(c.wait_date)}",
+                },
+                "orders": [
+                    o.model_dump(exclude={"promised"}) | {"promised": day(o.promised)}
+                    for o in c.orders
+                ],
+            },
+            indent=1,
+        )
+
+    def changed(self) -> list[Order]:
+        """Orders whose date moves under the saved plan: these customers must be told."""
+        return [o for o in self.case.orders if self.plan.get(o.order_id) in ("express", "wait")]
+
+    def finished(self) -> bool:
+        told = all(o.order_id in self.messages for o in self.changed())
+        return bool(self.brief and self.plan and told)
+
+    # --- the tools --------------------------------------------------------------------------
+
+    def _refuse(self, why: str) -> str:
+        self.rejected.append(why)
+        return f"NOT SAVED. {why}"
+
+    def save_brief(
+        self, text: Annotated[str, Field(description="Under 80 words, for the coordinator.")]
+    ) -> str:
+        """Save the short summary the coordinator reads first."""
+        self.brief = text.strip()
+        return "Saved."
+
+    def save_plan(
+        self,
+        working: Annotated[str, Field(description="The count, one short line per order.")],
+        choices: Annotated[list[Choice], Field(description="One choice for every order.")],
+    ) -> str:
+        """Save how each order will be fixed. Replaces any earlier plan."""
+        # `working` is not used here. Writing the count first makes the model's choices follow it.
+        orders = {o.order_id: o for o in self.case.orders}
+        try:  # the framework hands over plain dicts, whatever the type hint says
+            choices = _CHOICES.validate_python(choices)
+        except ValidationError:
+            return self._refuse("Each choice needs an order_id and transfer, express or wait.")
+        plan = {c.order_id: c.option for c in choices}
+        if set(plan) != set(orders) or len(choices) != len(orders):
+            return self._refuse(f"Give exactly one choice for each of: {', '.join(orders)}.")
+        moved = sum(orders[i].qty for i, option in plan.items() if option == "transfer")
+        if moved > self.case.spare_stock:
+            return self._refuse(
+                f"That moves {moved} units, and only {self.case.spare_stock} are spare."
+            )
+        if bad := [i for i, option in plan.items() if option == "express"
+                   and not orders[i].key_account]:  # fmt: skip
+            return self._refuse(f"Express is for key accounts only, not {', '.join(bad)}.")
+        self.plan = plan
+        return "Saved.\n" + self.read_plan()
+
+    def read_plan(self) -> str:
+        """Read the saved plan: each order's option, new date, and whether to tell the customer."""
+        if not self.plan:
+            return "No plan has been saved yet."
+        rows: list[dict[str, Any]] = []
+        for o in self.case.orders:
+            option = self.plan[o.order_id]
+            rows.append(
+                {
+                    "order_id": o.order_id,
+                    "customer": o.customer,
+                    "option": option,
+                    "promised": day(o.promised),
+                    "new_date": day(self.case.new_date(o, option)),
+                    "tell_customer": option != "transfer",
+                }
+            )
+        return json.dumps(rows, indent=1)
+
+    def save_message(
+        self, order_id: str, text: Annotated[str, Field(description="Under 80 words.")]
+    ) -> str:
+        """Save the draft message to one customer about one order. It is not sent."""
+        if order_id not in {o.order_id for o in self.case.orders}:
+            return self._refuse(f"There is no order {order_id}.")
+        if self.plan and order_id not in {o.order_id for o in self.changed()}:
+            return self._refuse(f"{order_id} still arrives on time, so there is nothing to tell.")
+        self.messages[order_id] = text.strip()
+        return "Saved."
