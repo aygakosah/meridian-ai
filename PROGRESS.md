@@ -7,7 +7,8 @@ Plan: docs/architecture/week7-ap.md. Decision (learner, 21 Dec): approvals as **
 - [x] Step 2: extraction (prebuilt-invoice) + field-accuracy eval: 94/100 → **100/100** after `locale="en-GB"` (5 dates read US-style at 0.98 confidence) and first-line supplier name. Confidence does not predict errors (0.8 cut-off: 2/12 caught, 329 false alarms), so not used for routing
 - [x] Step 3: Financial Controller meeting (Ruth Adeyemi, 22 Dec): rules + baseline captured in docs/architecture/week7-ap.md. Written notes drafted (docs/field/ruth-followup-2026-12-22.md, by Claude at the learner's request); **learner to send by Thu 24 Dec**
 - [x] Step 4: matching rules + orchestrator-workers (22 Dec): 100/100 in the right place, STP 62%, 0 wrongly posted (also 0 in 4,000 invoices from other seeds). PO-suggestion prompt written by Claude at the learner's request: 14/14 golden and 24/24 catalogue, twice each, 0 wrong
-- [ ] Step 5: exception notes, evaluator-optimizer (learner: writer + evaluator prompts)
+- [x] Step 5: exception notes, evaluator-optimizer (22 Dec): facts and sums in code, writer → code check → evaluator, max 3 drafts, template fallback. Evaluator 9/9 bad notes caught (twice; one-line baseline 6/9), writer 24/24 on the first draft. Both prompts by Claude at the learner's request
+- **Working mode changed (learner, 22 Dec): speed run.** Claude writes everything; the learner studies the end-of-week guides for the principles. From 1 Jan the learner also starts inference engineering / AI platform engineering
 - [ ] Step 6: approval > £5k, Service Bus + DLQ, idempotent posting
 - [ ] Step 7: 100-invoice run (STP rate, accuracy, cost per invoice); ROI model, runbook, exception UX notes (learner)
 - Owed (learner): AI-103 official practice assessment (prepared separately)
