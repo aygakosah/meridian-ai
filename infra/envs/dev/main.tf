@@ -59,7 +59,7 @@ resource "azurerm_cognitive_deployment" "gpt41_mini" {
 
   sku {
     name     = "Standard" # regional: prompts processed in UK South
-    capacity = 10         # thousand tokens per minute: a ceiling, not a charge
+    capacity = 50         # thousand tokens per minute: a ceiling, not a charge (was 10 until Week 7)
   }
 }
 

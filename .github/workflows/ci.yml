@@ -20,6 +20,16 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    services:
+      # A throwaway database for tests/integration (approval and posting). Dies with the job, so
+      # the password protects nothing.
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v7
         with:
@@ -44,7 +54,9 @@ jobs:
       - name: Type check
         run: uv run mypy .
 
-      - name: Unit tests
+      - name: Unit and integration tests
+        env:
+          AP_TEST_DB: postgresql://postgres:test@localhost:5432/postgres
         run: uv run pytest -q
 
   terraform:

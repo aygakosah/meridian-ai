@@ -21,7 +21,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from services.ap.extract import ExtractedInvoice
-from services.ap.matching import PENNY, Code, Decision, Finding
+from services.ap.matching import PENNY, Code, Decision, Finding, plain
 from services.knowledge.llm import ChatClient, ModelOutputError, ModelUnavailableError
 from services.knowledge.prompts import Prompt
 
@@ -107,10 +107,6 @@ def _day(d: date) -> str:
     return f"{d.day} {d:%B %Y}"
 
 
-def _qty(q: Decimal | int | str) -> str:
-    return f"{Decimal(q).normalize():f}"
-
-
 def _money(d: Decimal) -> str:
     return f"£{d.quantize(PENNY):,.2f}"
 
@@ -163,7 +159,7 @@ def _figures(f: Finding, inv: ExtractedInvoice) -> dict[str, str]:
         assert line and line.qty is not None
         over, limit = Decimal(g["over_on_line"]), Decimal(g["limit"])
         return {
-            "quantity": _qty(line.qty),
+            "quantity": plain(line.qty),
             "invoiced_per_unit": _money(Decimal(g["invoiced_unit"])),
             "agreed_per_unit": _money(Decimal(g["agreed_unit"])),
             "over_per_unit": _money(Decimal(g["over_per_unit"])),
@@ -175,11 +171,11 @@ def _figures(f: Finding, inv: ExtractedInvoice) -> dict[str, str]:
     if f.code == Code.OVER_BILLED:
         assert line and line.unit_price is not None
         by = Decimal(g["over_by"])
-        out = {"billed": _qty(g["billed"]), "received": _qty(g["received"])}
+        out = {"billed": plain(g["billed"]), "received": plain(g["received"])}
         if Decimal(g["already_billed"]):
-            out["already_billed_on_earlier_invoices"] = _qty(g["already_billed"])
+            out["already_billed_on_earlier_invoices"] = plain(g["already_billed"])
         value = _money(by * line.unit_price)
-        return out | {"too_many_by": _qty(by), "value_of_the_extra": value}
+        return out | {"too_many_by": plain(by), "value_of_the_extra": value}
     if f.code == Code.ARITHMETIC:
         printed, expected = Decimal(g["printed"]), Decimal(g["expected"])
         return {
@@ -193,7 +189,7 @@ def _figures(f: Finding, inv: ExtractedInvoice) -> dict[str, str]:
     if "hold_until" in g:
         return {"hold_ends": _day(date.fromisoformat(g["hold_until"]))}
     if line and line.qty is not None and line.line_total is not None:
-        return {"quantity": _qty(line.qty), "line_total": _money(line.line_total)}
+        return {"quantity": plain(line.qty), "line_total": _money(line.line_total)}
     return {}
 
 

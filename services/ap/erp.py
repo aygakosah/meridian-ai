@@ -57,7 +57,7 @@ class InMemoryErp:
         return [p for p in self._pos.values() if p.supplier_id == supplier_id and p.received_qty]
 
 
-def _number_key(number: str) -> str:
+def number_key(number: str) -> str:
     """'KSW/08028' and 'ksw 08028' are the same number typed differently."""
     return "".join(c for c in number.casefold() if c.isalnum())
 
@@ -76,7 +76,7 @@ class InMemoryLedger:
     _seen: dict[str, _Entry] = field(default_factory=dict)  # by our invoice id
 
     async def same_number(self, supplier_id: str, number: str, me: str) -> str | None:
-        want = (supplier_id, _number_key(number))
+        want = (supplier_id, number_key(number))
         return next(
             (i for i, e in self._seen.items() if i != me and (e.supplier_id, e.number) == want),
             None,
@@ -105,4 +105,4 @@ class InMemoryLedger:
         billed: Iterable[tuple[str, Decimal]] = (),
     ) -> None:
         """Recording the same invoice again replaces it, so a re-check never counts twice."""
-        self._seen[invoice_id] = _Entry(supplier_id, _number_key(number), net, on, dict(billed))
+        self._seen[invoice_id] = _Entry(supplier_id, number_key(number), net, on, dict(billed))
