@@ -15,6 +15,5 @@ docs
 evals
 data
 infra
-primer
 *.md
 !agents/prompts/*.md

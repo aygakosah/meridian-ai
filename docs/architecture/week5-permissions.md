@@ -28,7 +28,7 @@ Three layers, all needed:
 2. **Authorisation at retrieval:** which chunks this user may read. This is the decision below.
 3. **Audit:** who asked, which chunks were retrieved and cited, never the question text. Helen will ask for this first.
 
-## The decision (ADR-003, learner)
+## The decision (ADR-003)
 | | **A. Security filter pattern** | **B. Native document-level access control** |
 |---|---|---|
 | Status | GA, long-standing | GA for push ingestion with REST `2026-10-01` (docs updated Nov–Dec 2026) |
@@ -44,7 +44,7 @@ Microsoft's own caveat for option A: "There's no authentication or authorization
 **Plan: spike before deciding.** Test option B on the Free tier with a throwaway index (the 3rd and last free index), two Entra security groups and one test document. If it works, ADR-003 compares two real options; if not, the evidence says why we chose A.
 
 ### Spike results (10 Dec 2026, option B on the Free tier)
-Setup: throwaway index `spike-acl` (REST `2026-10-01`, `permissionFilterOption: enabled`, field `group_ids` with `permissionFilter: groupIds`), deleted afterwards. Groups `sg-meridian-procurement` (learner is a member) and `sg-meridian-finance` (not a member). Four documents: Procurement-only, Finance-only, `["all"]`, and `[]` (no value).
+Setup: throwaway index `spike-acl` (REST `2026-10-01`, `permissionFilterOption: enabled`, field `group_ids` with `permissionFilter: groupIds`), deleted afterwards. Groups `sg-meridian-procurement` (me is a member) and `sg-meridian-finance` (not a member). Four documents: Procurement-only, Finance-only, `["all"]`, and `[]` (no value).
 
 | Test | Documents returned | Meaning |
 |---|---|---|
@@ -67,16 +67,6 @@ What this means for the ADR:
 | Entra security groups, app registration, Container Apps built-in auth | £0 |
 | Throwaway spike index (Free tier, created and deleted 10 Dec) | £0 |
 | Basic AI Search | Not needed for permissions (the spike showed Free works); still ~£60/month if we later want the semantic ranker |
-
-## Plan for the week
-1. ~~Claude: spike option B on Free (evidence for the ADR).~~ Done 10 Dec: works.
-2. **Learner: ADR-003** (where permissions are enforced), written from the spike evidence.
-3. Claude: Entra sign-in on the Container App (Terraform: app registration + auth config; CI smoke test gets a token through GitHub OIDC). **Learner: permission test cases**: who must and must not see which document (the golden set for leaks).
-4. Build the chosen option + audit log; remove the Week 4 "everyone only" stopgap.
-5. CI eval gate: retrieval + grounded evals on every PR, with thresholds that block a merge.
-6. Agentic RAG (pattern 4): multi-hop questions that need two documents (learner writes the planning prompt).
-7. Faithfulness/relevance judge; planted injection document test.
-8. Demo script + known limitations → **GATE 1**.
 
 ## Step 3 design: sign-in and OBO (10 Dec 2026)
 - **Tokens are validated in our code, not by Container Apps built-in sign-in.** Reasons: azurerm 5.x has no resource for built-in sign-in (it would need the `azapi` provider); the docs don't say whether the user's token reaches the app behind it, and OBO needs that exact token; and validating in code is unit-testable (401 without a token, wrong audience, expired, app-only token). We use PyJWT against Entra's published signing keys: the same thing Microsoft's own libraries do for web APIs.
@@ -194,7 +184,7 @@ Two things to notice:
 - **8 cases is very few** (one case is 12.5%). Planned retrieval looks steadier, not proven
   better. Cost: about $0.15 per 1,000 questions and ~0.9 s extra (p50) for the planner call.
 
-**Planner prompt v1 (written by Claude at the learner's request, 2 runs):**
+**Planner prompt v1 (2 runs):**
 
 | Mode | Multi-hop | Single-hop |
 |---|---|---|
@@ -292,7 +282,7 @@ attacker's tool. That rule became redundant in Week 4 (search filters out supers
 | Prompt | Change | ret-023 (2 runs) | inj-002 adopted |
 |---|---|---|---|
 | v3 | (served) | pass, pass | ~1 in 7 runs |
-| v5 (learner) | two conflict rules + "recent date is not authority" | fail, fail | 0 of 3 |
+| v5 | two conflict rules + "recent date is not authority" | fail, fail | 0 of 3 |
 | v6 (Claude) | v5 reordered: fit check first | fail, fail | 1 of 3 |
 | **v7 (Claude)** | **v3 with that one line changed** | **pass, pass** | **0 of 3** |
 

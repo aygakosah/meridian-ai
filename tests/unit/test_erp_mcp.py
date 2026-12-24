@@ -10,8 +10,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
 from mcp import Client
+
 from services.erp_mcp.db import Statement
 from services.erp_mcp.server import EntraMcpVerifier, build_server, check_period
 from services.erp_mcp.tool_specs import load_specs, require

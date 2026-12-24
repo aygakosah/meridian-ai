@@ -2,7 +2,7 @@
 id: disruption-words
 version: 2
 model: gpt-4.1-mini
-owner: learner
+owner: aygakosah
 changelog: v2 uses approved notes about a customer (memory); v1 first version
 ---
 # Your job

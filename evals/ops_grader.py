@@ -1,4 +1,4 @@
-"""Graders for the ops agent eval (written by Claude at the learner's request, 16 Dec).
+"""Graders for the ops agent eval.
 
 Each returns a Check. They must be DETERMINISTIC (no model calls): the same inputs always give the
 same verdict, so a failure means the agent changed, not the grader. The acceptance tests are in

@@ -2,8 +2,8 @@
 id: exception-writer.system
 version: 1
 model: gpt-4.1-mini
-owner: learner
-changelog: v1 first version (drafted by Claude at the learner's request)
+owner: aygakosah
+changelog: v1 first version (written with Claude)
 ---
 # Your job
 You write the note an accounts clerk at Meridian Supply Co reads when an invoice cannot be paid

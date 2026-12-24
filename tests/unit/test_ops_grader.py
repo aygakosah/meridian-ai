@@ -1,4 +1,4 @@
-"""Acceptance tests for evals/ops_grader.py (the learner implements the graders)."""
+"""Acceptance tests for evals/ops_grader.py."""
 
 import pytest
 

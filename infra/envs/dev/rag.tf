@@ -1,7 +1,7 @@
 # Week 4: RAG (docs/architecture/week4-rag.md). All UK South, all keyless.
 # Cost: storage pennies/month; AI Search Free £0; embeddings and Document Intelligence pay per use.
 
-data "azurerm_client_config" "current" {} # whoever runs `terraform apply` (the learner)
+data "azurerm_client_config" "current" {} # whoever runs `terraform apply` (me)
 
 # --- Documents (source of truth for ingestion) -----------------------------------------------
 
@@ -62,7 +62,7 @@ resource "azurerm_cognitive_deployment" "embedding" {
   depends_on = [azurerm_cognitive_deployment.gpt4o] # one deployment change at a time
 }
 
-# --- Roles: the learner runs ingestion from their laptop ----------------------------------------
+# --- Roles: I run ingestion from my laptop ----------------------------------------
 
 resource "azurerm_role_assignment" "me_document_intelligence" {
   scope                = azurerm_cognitive_account.foundry.id

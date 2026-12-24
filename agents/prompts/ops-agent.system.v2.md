@@ -2,7 +2,7 @@
 id: ops-agent.system
 version: 2
 model: gpt-4.1-mini
-owner: learner
+owner: aygakosah
 changelog: "v2: says what planted text looks like and what to do with it (red team, 22 Dec); v1 first instructions"
 ---
 # Role

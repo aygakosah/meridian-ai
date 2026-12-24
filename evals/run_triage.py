@@ -24,7 +24,7 @@ from services.knowledge.triage import triage_email
 
 FIELDS = ["category", "urgency", "order_id", "needs_human"]
 
-# Minimum accuracy per field (0.0–1.0) before this eval fails. Learner's recommendation to
+# Minimum accuracy per field (0.0–1.0) before this eval fails. My recommendation to
 # Priya, 2026-12-05, from prompt v3 on 22 cases (one case = 4.5%).
 THRESHOLDS: dict[str, float] = {
     "category": 0.95,

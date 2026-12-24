@@ -3,7 +3,7 @@ id: answer-judge
 version: 1
 model: gpt-4o
 owner: Gideon Akosah
-changelog: Initial version (learner draft, revised in review: anchored scale, explicit auto-fails, inputs as data)
+changelog: Initial version (own draft, revised in review: anchored scale, explicit auto-fails, inputs as data)
 ---
 # Role
 You grade one answer written by Meridian Supply Co.'s internal staff assistant. You receive three things, each inside tags:

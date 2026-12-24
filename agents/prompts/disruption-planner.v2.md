@@ -2,7 +2,7 @@
 id: disruption-planner
 version: 2
 model: gpt-4.1-mini
-owner: learner
+owner: aygakosah
 changelog: v2 clearer stock rule and a written count (v1 kept spare stock from ordinary customers); v1 first version
 ---
 # Your job
