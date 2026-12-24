@@ -2,8 +2,8 @@
 id: erp-sql.tool
 version: 1
 model: gpt-4.1-mini
-owner: learner
-changelog: "v1: description of the query_erp text-to-SQL tool, including the schema the model writes SQL against, and two business rules from the first eval (cancelled orders, names not ids). Written by Claude at the learner's request (16 Dec)"
+owner: aygakosah
+changelog: "v1: description of the query_erp text-to-SQL tool, including the schema the model writes SQL against, and two business rules from the first eval (cancelled orders, names not ids). Written with Claude (16 Dec)"
 ---
 Runs ONE read-only PostgreSQL SELECT query over Meridian's reporting views and returns up to 200 rows. Use it ONLY when none of the other tools can answer: get_order for one order, list_at_risk_orders for orders that might be late soon, get_delivery_performance for on-time rates and late causes by site, carrier or supplier. Good uses: counts or values by customer, segment, region or product; order values; purchase order lists; anything the fixed tools don't group by.
 

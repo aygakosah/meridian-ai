@@ -92,7 +92,7 @@ Without the filter, the 2024 policy wins: this is the 2025 incident. Freshness i
 - **Remaining rank-2 cases** (heading): ret-011, ret-012, ret-019 are paraphrases where a returns-policy chunk wins because it mentions "damaged". This is a candidate for the semantic ranker test (Basic tier, one day, ask first).
 - **Caveats:** 23 cases is small (±~10%), and the questions were written by us, not by Aisha's team. Grow the set before quoting these numbers outside engineering.
 
-## Answer eval: grounded prompt v1 (learner) vs v2 (review) (2026-12-07)
+## Answer eval: grounded prompt v1 vs v2 (2026-12-07)
 `uv run python -m evals.run_grounded --versions 1,2` uses the same retrieved sources for both versions (heading index, top 5, current only). Grading is deterministic: the answer must contain the facts, cite the right document and not be blocked; no-answer cases must use the not-found sentence and cite nothing.
 
 | Prompt | Pass | Answerable (23) | No answer (3) | $/1k questions | Guard |
@@ -119,7 +119,7 @@ After deploy, the public, unauthenticated dev endpoint could return the Northwin
 Eval v2 after containment: 96% (25/26). ret-022 (Northwind pallet rate) → not found ✅. **ret-023 failed in a new way: answering a neighbouring question.** Asked about Northwind's rebate to us, the model applied the *customer* service credits that Meridian pays (2/4/6%, cap 10%) and said "this general policy applies". Every sentence was cited and faithful to its source, but the answer was wrong. Citation checks can't catch this. The fix belongs in the prompt (don't extend a policy to a case it doesn't cover) plus a relevance judge.
 
 ## Prompt v3: sources that don't fit the question (2026-12-08)
-The learner's v3 adds one rule: if the sources describe a different situation (customer vs supplier, another product or role), don't apply them; say not found. Its example (a supplier returns policy) deliberately avoids the Northwind wording.
+Version 3 adds one rule: if the sources describe a different situation (customer vs supplier, another product or role), don't apply them; say not found. Its example (a supplier returns policy) deliberately avoids the Northwind wording.
 
 | Prompt | Run 1 | Run 2 | $/1k questions |
 |---|---|---|---|
@@ -130,10 +130,3 @@ v3 is served. It costs ~$0.06/1k more, because the prompt is longer. v3's ret-02
 - make "say what the sources cover" mandatory, not "if you like";
 - point the rule at the exact not-found sentence;
 - add the rule to the final checklist.
-
-## Plan for the week (light)
-1. Learner: two chunking strategies in `services/knowledge/chunking.py` (tests in `tests/unit/test_chunking.py`).
-2. Claude: Terraform (storage, AI Search Free, embedding deployment, roles), and the ingestion script (Blob → Document Intelligence → chunk → embed → index).
-3. Learner: retrieval eval questions (question → which document and section should come back) and the grounded-answer prompt with citations.
-4. Claude: `POST /knowledge/ask` with citations, and a retrieval eval comparing the two chunking strategies (recall@k).
-5. Learner: PRD v1 for the knowledge assistant (PM artifact): users, success metrics, guardrail metrics.

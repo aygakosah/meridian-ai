@@ -38,7 +38,7 @@ def test_routing_is_deterministic() -> None:
     assert all(route_question(q) == route_question(q) for q in EASY + HARD)
 
 
-# --- learner's cases (revised in review: realistic staff questions, no punctuation rule) ---
+# --- realistic staff questions, no punctuation rule ---
 
 
 def test_routing_is_case_insensitive() -> None:

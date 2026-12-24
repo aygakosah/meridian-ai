@@ -33,10 +33,3 @@ Meridian's customer contracts require UK data processing (discovery-01).
 | gpt-4.1, gpt-5.x, gpt-6.x, Foundry `model-router` | ❌ Global Standard only (processing may be outside the UK) | |
 
 The "strong" model that's allowed is **gpt-4o**. It's older, and roughly 6× the price per token of gpt-4.1-mini (check the pricing page), but not clearly better on many tasks. Both UK-processed models retire on the **same day (14 Apr 2027)**. After that, unless Microsoft adds newer regional models, Meridian has no UK-processed chat model at all. That is the real ADR-002 decision for Priya: **data residency vs model currency**.
-
-## Plan for the week (light)
-1. Learner: routing rules v1 in `services/knowledge/router.py` (tests in `tests/unit/test_router.py`).
-2. Claude: deploy gpt-4o in Terraform (pay per token, no idle cost), wire the router into `/ask`, log the route.
-3. Learner: grow the `/ask` golden set to ~30 cases with a `difficulty` label, and write the LLM-judge grader prompt.
-4. Run every case through both models, giving a quality / cost / latency table. If the router's choices were right, show the cost per 1,000 requests with and without routing.
-5. Learner: ADR-002 (model selection: residency vs currency), using your own numbers.

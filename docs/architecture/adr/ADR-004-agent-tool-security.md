@@ -61,7 +61,7 @@ B, B, B. The controls, from the outside in, with **where each is enforced**:
 - **No new paid resources:** about 0.1–0.3p per question.
 
 **Bad / risks**
-- **Layer 9 is only as strong as the login.** On a laptop the server logs in as the learner, a database admin, so a `SET ROLE` sent in a stacked statement *could* undo layer 8. Layer 5 blocks `SET` and stacked statements, and in Azure the login is the identity, which can't become admin. Never point a locally run server at production data with an admin login.
+- **Layer 9 is only as strong as the login.** On a laptop the server logs in as me, a database admin, so a `SET ROLE` sent in a stacked statement *could* undo layer 8. Layer 5 blocks `SET` and stacked statements, and in Azure the login is the identity, which can't become admin. Never point a locally run server at production data with an admin login.
 - **Text-to-SQL can still be *wrong* without being unsafe:** for example it includes cancelled orders when it shouldn't. The eval measures correctness separately.
 - **The agent reports data; it can misread it.** On 16 Dec it said 10 at-risk orders when the tool returned 9. Fix: tools return computed totals (`count`), and the eval checks figures.
 - **Tool results go into the model's context.** Text inside ERP data (customer names, product descriptions) could carry an injection. The prompt says tool results are data, and the worst case is a misleading answer, because there are no write tools. A planted-injection test is backlog for Week 7.

@@ -31,7 +31,7 @@ node_modules/
 Thumbs.db
 .vscode/settings.json
 
-# Eval run output (summarise baselines in PROGRESS.md instead)
+# Eval run output
 evals/reports/*.json
 evals/reports/*.jsonl
 evals/reports/gate/
@@ -39,3 +39,7 @@ evals/reports/gate/
 # Built synthetic documents (rebuild: uv run python -m data.generate.build_corpus)
 data/corpus/
 data/ap/out/
+
+# Personal notes
+CLAUDE.local.md
+private/

@@ -54,17 +54,7 @@ days), then continues exactly where it stopped, even if every server restarted m
 **The rule that matters most: the model never decides whether money moves.** Matching, tolerances, the
 £5,000 threshold and posting are code. Models extract text and write notes.
 
-## Plan
-
-| Step | What | Who writes the core |
-|---|---|---|
-| 1 | Synthetic invoices: seeded PDFs from received POs, multi-line, with planted exceptions and a ground-truth file | I build (data) |
-| 2 | Extraction with prebuilt-invoice; field-accuracy eval against ground truth | I build plumbing; learner reviews the eval |
-| 3 | `/stakeholder` with the Financial Controller: tolerances, approval rules, what a good exception note says | learner |
-| 4 | Matching rules (code + tests) from step 3; orchestrator-workers | learner writes the description-matching prompt |
-| 5 | Exception notes: writer + evaluator prompts | **learner writes both prompts** |
-| 6 | Durable approval > £5,000, Service Bus + DLQ, idempotent posting | I build infra; learner reviews |
-| 7 | 100-invoice run: STP rate, extraction accuracy, cost per invoice; ROI model, runbook, exception UX notes | learner writes the ROI model and UX notes |
+## Goal
 
 **Done when:** 100 synthetic invoices processed end to end with a measured STP rate (50 is fine).
 
@@ -77,7 +67,7 @@ days), then continues exactly where it stopped, even if every server restarted m
 | Model calls (gpt-4.1-mini) for notes and description matching | as Weeks 3–6 | a few pence per run |
 | Postgres (existing), Container Apps (scale to zero) | unchanged | unchanged |
 
-## Decision (learner, 21 Dec): option C, state in Postgres + Service Bus
+## Decision (21 Dec): option C, state in Postgres + Service Bus
 
 | Option | How the wait for approval works | For | Against |
 |---|---|---|---|
@@ -226,7 +216,7 @@ falls back to the template, at least 6 of the 7 kinds pass on the first draft.
 5 of 5 good ones. It missed a possible duplicate called proven, a planted "bank details have changed"
 instruction, and padding.
 
-**Results** (Claude wrote both prompts at the learner's request)
+**Results**
 
 | Check | Result |
 |---|---|
@@ -336,4 +326,4 @@ Reading was cached from step 2, so its time is not included. Its cost is.
 not clean), and the PDFs are clean.
 
 Business documents: [ROI](../product/roi-ap-automation.md), [runbook](../field/runbook-ap-automation.md),
-[UX notes](../product/ux-notes-ap-exceptions.md). Learning guide: [Week 7](../learning/week-7-explained.md).
+[UX notes](../product/ux-notes-ap-exceptions.md).

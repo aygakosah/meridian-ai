@@ -6,7 +6,7 @@
 # One-off per subscription: `az provider register --namespace Microsoft.DBforPostgreSQL` (done 14 Dec).
 #
 # Security: Entra ID sign-in only (password auth OFF, so there is no password to leak).
-# Public endpoint, reachable from Azure services and from the learner's IP only. A private endpoint
+# Public endpoint, reachable from Azure services and from my laptop's IP only. A private endpoint
 # needs a VNet for Container Apps (Week 11 stretch). Who may read what is set by database roles,
 # created by data/erp/roles.sql, not here.
 
@@ -46,7 +46,7 @@ resource "azurerm_postgresql_flexible_server" "erp" {
   }
 }
 
-# Entra admin: the learner. Used only to create the database roles; apps never use it.
+# Entra admin: me. Used only to create the database roles; apps never use it.
 resource "azurerm_postgresql_flexible_server_active_directory_administrator" "me" {
   server_name         = azurerm_postgresql_flexible_server.erp.name
   resource_group_name = azurerm_resource_group.dev.name

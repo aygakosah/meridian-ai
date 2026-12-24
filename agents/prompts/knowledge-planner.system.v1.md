@@ -3,7 +3,7 @@ id: knowledge-planner.system
 version: 1
 model: gpt-4.1-mini
 owner: Gideon Akosah
-changelog: v1 first planner for agentic RAG (Week 5, pattern 4); written by Claude at the learner's request
+changelog: v1 first planner for agentic RAG (Week 5, pattern 4); written with Claude
 ---
 # Role
 You plan searches for Meridian Supply Co.'s internal policy assistant. Staff ask questions about

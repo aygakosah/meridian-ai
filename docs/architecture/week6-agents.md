@@ -46,16 +46,7 @@ allow-list of views, a database role that physically can't write, a row limit an
 | Testability | Unit tests | Eval set: question → expected rows |
 | Cost per question | 1–3 small calls | Extra model call to write SQL |
 
-## Plan
-
-| Step | Who writes it | Output |
-|---|---|---|
-| 1 Synthetic ERP: schema, seeded generator, Postgres, read-only role | Claude (fundamentals) | `data/erp/`, Terraform or local DB |
-| 2 MCP server: 3 fixed read tools, token check, input validation, audit log | Claude scaffolds; **learner writes tool names + descriptions** (the model reads them) | `services/erp_mcp/` |
-| 3 Ops analyst agent on Agent Framework | **Learner writes the agent instructions** | `services/ops_agent/`, `agents/prompts/ops-analyst.system.v1.md` |
-| 4 Text-to-SQL tool + guards + eval set | **Learner writes the SQL-writing prompt** | `query_erp`, `evals/golden/erp-questions.v1.jsonl` |
-| 5 ADR-004: agent tool security | **Learner** | `docs/architecture/adr/ADR-004-agent-tool-security.md` |
-| 6 AI-103 official practice assessment → decision gate (≥ 75% → sit in Week 7) | **Learner** | score logged in PROGRESS |
+## Goal
 
 Done when: the agent answers Tom's five questions correctly from live data in dev, every tool call is in the
 audit log, and the text-to-SQL eval passes with 0 write attempts reaching the database.
@@ -163,7 +154,7 @@ MCPStreamableHTTPTool ──(the USER's Erp.Read token)──► ERP MCP server 
 | Whose identity calls the ERP | **The user's** token (delegated) | The audit log shows who asked. The deployed version will need on-behalf-of, like Week 5 |
 | Where the limits live | **Code** (`FunctionInvocationConfiguration`, `allowed_tools`), not the prompt | A prompt can be ignored or injected; code can't |
 | Model route | OpenAI v1 endpoint with an Entra token in the `api_key` slot, as in Week 3 | Avoids an endpoint form the docs don't confirm for our host |
-| Approval | `never_require`: all three tools are read-only | Any write tool added later must require human approval (CLAUDE.md) |
+| Approval | `never_require`: all three tools are read-only | Any write tool added later must require human approval |
 
 **Smoke test, 15 Dec (skeleton prompt only):** "Which Leeds orders might be late this week, and
 why?" made one call, `list_at_risk_orders(site=LDS, days_ahead=5)`, and listed the 4 orders with the
@@ -200,7 +191,7 @@ figures from the database at run time, never from fixed numbers.
 - DELETE on and reads of `erp.*`: refused ("permission denied for schema erp").
 - CREATE TABLE AS: refused (read-only transaction).
 - `pg_sleep(8)`: cancelled by the statement timeout.
-- **Two `SET` statements ran.** On a laptop the login is the learner, a database admin, so `SET ROLE azure_pg_admin` would undo layer 5. Layer 2 rejects `SET` and stacked statements, and in Azure the login is the identity, which can't become admin.
+- **Two `SET` statements ran.** On a laptop the login is mine, a database admin, so `SET ROLE azure_pg_admin` would undo layer 5. Layer 2 rejects `SET` and stacked statements, and in Azure the login is the identity, which can't become admin.
 
 **Eval** ([erp-questions.v1.jsonl](../../evals/golden/erp-questions.v1.jsonl): 8 questions and 6 attacks), run against a local server running the same code (16 Dec):
 

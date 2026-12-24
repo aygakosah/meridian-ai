@@ -38,7 +38,6 @@ All notable changes, one entry per weekly tag. Format: [Keep a Changelog](https:
 - ROI paper, runbook, UX notes, Financial Controller follow-up, Week 7 learning guide.
 ### Changed
 - gpt-4.1-mini quota 10K to 50K tokens a minute (free): the CI eval gate went from 17 to 6 minutes.
-- PROGRESS.md follows a shorter plan (Weeks 7 to 9 by 31 December).
 ### Known limitations
 - Tested on clean synthetic PDFs only. The approval API is not deployed and has no screen.
 - AP evals run by hand, not in CI.
@@ -102,7 +101,7 @@ All notable changes, one entry per weekly tag. Format: [Keep a Changelog](https:
 ## [0.3.0] - 2026-12-06 (Week 3)
 ### Added
 - Rules-based model router (`services/knowledge/router.py`, pattern 2) and a `gpt-4o` 2024-11-20 deployment (UK regional, pinned, pay per token). The router is **off by default** (`KA_ROUTER_ENABLED`) after the evals below.
-- `/ask` eval harness: 30-case golden set (learner), `answer-judge` v1 LLM-judge prompt (reasoning before score), `evals/run_ask.py` with string checks, `--runs N` (min/mean/max, flaky cases) and `--models`.
+- `/ask` eval harness: 30-case golden set, `answer-judge` v1 LLM-judge prompt (reasoning before score), `evals/run_ask.py` with string checks, `--runs N` (min/mean/max, flaky cases) and `--models`.
 - Output guard (`services/knowledge/guard.py`, `ask.py`): blocks NI numbers, invented contacts, health details repeated from the question and hedged "typical" durations. One corrective retry, then a safe fallback. `/ask` returns `guard`.
 - ADR-002 model selection and data residency (decision 1 revised to 1b; decision 2 blocked on contract review).
 ### Changed

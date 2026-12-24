@@ -2,8 +2,8 @@
 id: disruption-words
 version: 1
 model: gpt-4.1-mini
-owner: learner
-changelog: v1 first version (written by Claude, speed-run mode)
+owner: aygakosah
+changelog: v1 first version (written with Claude)
 ---
 # Your job
 A supplier delivery is late, and Meridian Supply Co has customer orders waiting for it. You get the

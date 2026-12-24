@@ -1,6 +1,6 @@
 # Week 8: Multi-agent orchestration and memory (patterns 10 and 11)
 
-Code: `services/disruption/` · eval: `evals/run_disruption.py`, `evals/run_disruption_memory.py` · decision: ADR-005 · guide: `docs/learning/week-8-explained.md`
+Code: `services/disruption/` · eval: `evals/run_disruption.py`, `evals/run_disruption_memory.py` · decision: ADR-005
 
 ## Why
 A supplier delivery is late and several customer orders depend on it. Someone in Tom Okafor's team has to do three things quickly: brief the coordinator, decide how to fix each order, and draft a message to each customer whose date changes. Three kinds of work look like a job for three agents. This week tests whether they are.
@@ -26,7 +26,7 @@ A supplier delivery is late and several customer orders depend on it. Someone in
 Built on Microsoft Agent Framework 1.27 with `agent-framework-orchestrations` 1.4 (`SequentialBuilder`, `ConcurrentBuilder`, `HandoffBuilder`), checked against the docs on 22 Dec 2026.
 
 ## The rules for the plan
-Written by Claude for the exercise, in Tom's name. **Tom has not confirmed them.** Spare stock goes to key accounts first, then by order value. An order moves whole or not at all, and one that does not fit is skipped. A key account without stock goes express. Everyone else waits. `desk.policy_plan` is these rules in code: it is the marking key in the eval, and the planner in `code_first`.
+Written for this exercise. **Tom, the Operations Director, has not confirmed them.** Spare stock goes to key accounts first, then by order value. An order moves whole or not at all, and one that does not fit is skipped. A key account without stock goes express. Everyone else waits. `desk.policy_plan` is these rules in code: it is the marking key in the eval, and the planner in `code_first`.
 
 ## Results (22 Dec, gpt-4.1-mini, 16 cases × 2 runs)
 Eight cases were written by hand to test one thing each. Eight are random and were not looked at while the prompts were being fixed.

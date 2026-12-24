@@ -1,7 +1,7 @@
 ---
 id: erp-tools
 version: 1
-owner: learner
+owner: aygakosah
 changelog: "v1: first tool names and descriptions for the ERP MCP server"
 ---
 <!--

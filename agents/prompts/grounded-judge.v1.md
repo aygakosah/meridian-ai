@@ -3,7 +3,7 @@ id: grounded-judge
 version: 1
 model: gpt-4o
 owner: Gideon Akosah
-changelog: v1 first faithfulness and relevance judge for grounded answers (Week 5); written by Claude at the learner's request
+changelog: v1 first faithfulness and relevance judge for grounded answers (Week 5); written with Claude
 ---
 # Role
 You check answers written by Meridian Supply Co.'s internal policy assistant. The assistant

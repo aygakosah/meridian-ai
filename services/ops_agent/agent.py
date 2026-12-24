@@ -3,7 +3,7 @@
     question -> model (gpt-4.1-mini) -> picks a tool from the 3 ERP tools -> MCP server (as the
     signed-in user) -> rows -> model -> answer with figures, period and likely causes
 
-Guardrails here, in code (the prompt is the learner's):
+Guardrails here, in code (not in the prompt):
   - only the four known tools are allowed, even if the server later offers more;
   - at most `max_tool_calls` tool calls and `max_seconds` per question;
   - an unknown tool name from the model ends the run instead of being guessed at;

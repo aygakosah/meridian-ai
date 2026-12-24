@@ -1,6 +1,6 @@
 # Week 9: seeing what the AI does, and attacking it
 
-Learning version: [week-9-explained.md](../learning/week-9-explained.md). For Helen: [threat model](../security/threat-model.md), [red-team results](../security/red-team-2026-12-22.md).
+For Helen: [threat model](../security/threat-model.md), [red-team results](../security/red-team-2026-12-22.md).
 
 ## Part 1: tracing and cost per task
 

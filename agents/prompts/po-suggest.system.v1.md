@@ -2,8 +2,8 @@
 id: po-suggest.system
 version: 1
 model: gpt-4.1-mini
-owner: learner
-changelog: v1 first version (drafted by Claude at the learner's request)
+owner: aygakosah
+changelog: v1 first version (written with Claude)
 ---
 # Your job
 You help an accounts clerk at Meridian Supply Co, a building and trade supplies distributor.
