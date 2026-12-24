@@ -1,7 +1,7 @@
 # Progress
-Current week: 9 DONE (tracing, cost per task, red team, threat model, 22 Dec). December plan finished; next: January list (Week 11 canary/load/rollback, monitor with kill switch, wrap-up) alongside inference engineering | learner prepares AI-103 separately (practice assessment still owed) | DB: stopped 22 Dec (auto-starts after 7 days, so check by 29 Dec) | Mode: speed run
+Current week: 9 DONE (tracing, cost per task, red team, threat model, 22 Dec). December plan finished; next: January, a small model platform (Kubernetes 4 Jan, vLLM 11 Jan, canary 18 Jan, comparison 25 Jan) | learner prepares AI-103 separately (practice assessment still owed) | DB: stopped 22 Dec (auto-starts after 7 days, so check by 29 Dec) | Mode: speed run until 3 Jan, then **teach mode, learner writes the code**
 
-## Week 9 (1–7 Feb, started early 22 Dec): tracing, cost per task, red team, threat model. DONE (22 Dec), v0.9.0 to tag after merge
+## Week 9 (1–7 Feb, started early 22 Dec): tracing, cost per task, red team, threat model. DONE (22 Dec), v0.9.0
 Results: `docs/architecture/week9-observability-safety.md`; for Helen: `docs/security/threat-model.md` + `docs/security/red-team-2026-12-22.md`; learning guide: `docs/learning/week-9-explained.md`. All written by Claude (speed-run mode).
 - [x] OpenTelemetry traces with one total per task (`services/telemetry.py`), Application Insights (Entra only, £0 fixed) and a "cost per task" workbook. Live: invoice **$0.0104**, ops question **$0.0023**, late delivery **$0.0014**; totals equal the separate meters
 - [x] Two faults found only by the live test: a library leaked stack traces into its spans (stripped now), and Azure drops `error.type` (we send `meridian.error`)
@@ -148,16 +148,20 @@ Cert link: AI-103 "Plan and manage an Azure AI solution".
 - 2026-12-02: Session 0 — level check, machine check, CLAUDE.md, PROGRESS.md, repo skeleton
 
 ## Shorter plan (learner, 22 Dec 2026): the current plan
-Why: the learner wants the foundations of agentic AI quickly, and starts inference engineering and AI platform engineering on 1 January. Claude writes everything; the learner studies the end-of-week guides and answers their "check yourself" questions out loud.
+Why: the learner wants the foundations of agentic AI quickly, and starts inference engineering and AI platform engineering on 1 January. Until January, Claude writes everything; the learner studies the end-of-week guides and answers their "check yourself" questions out loud.
 
 | When | What | Patterns |
 |---|---|---|
 | Done 22 Dec | Week 7: AP automation | 8, 9 |
 | Done 22 Dec | Week 8: multi-agent, simple memory. **GATE 2** met for code and evals, not deployment | 10, 11 |
 | Done 22 Dec | Week 9: tracing, cost per task, prompt-injection tests, threat model | |
-| January, alongside inference | Week 11: canary releases, load test, rollback drill, staging → prod. **GATE 3** | |
-| January, alongside inference | Short autonomous late-shipment monitor with a kill switch | 13 |
-| January, alongside inference | Case study, CV bullets, demo script, teardown | |
+| 4–10 Jan | Kubernetes: write a small Python service and run it on a laptop cluster, with health checks, limits and autoscaling | |
+| 11–17 Jan | Model serving: vLLM on a rented GPU, measured under load. Priya's costed Plan B (UK-hosted open model) | |
+| 18–24 Jan | Safe releases: canary, load test, automatic rollback, Prometheus and Grafana. Covers Week 11 and the rollback part of **GATE 3** | |
+| 25–31 Jan | Own model against gpt-4.1-mini on ticket triage: quality, speed, cost. Case study and demo | |
+| February | Short autonomous late-shipment monitor with a kill switch; teardown | 13 |
+
+**Working mode from 4 January (learner, 23 Dec): teach mode.** The learner writes the code. Claude explains, sets small tasks and reviews. Hints first, answers last. Speed run applies until then.
 
 **Cut:** Copilot Studio and M365 agents (pattern 12), PR-review agent (14), governance pack, FDE speed run, AB-100. AI-103 is prepared separately. Dates are targets: about 15 hours of guides to read before January. The table below is the original plan, kept for reference.
 
