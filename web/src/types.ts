@@ -117,6 +117,30 @@ export interface Plan {
   events: HistoryEvent[];
 }
 
+/** Our own demo data, or the orders a company has imported. */
+export type Workspace = "demo" | "trial";
+
+export type ImportKind = "orders" | "stock";
+export type Columns = Record<string, string | null>;
+
+export interface ImportCheck {
+  columns: { key: string; label: string; required: boolean; chosen: string | null }[];
+  headers: { name: string; example: string }[];
+  missing: string[];
+  ready: number;
+  left_out: number;
+  waiting: number;
+  problems: { row: number; column: string; value: string; what: string }[];
+  problems_total: number;
+}
+
+export interface Imported {
+  orders: number;
+  waiting: number;
+  stock: number;
+  loaded_at: string | null;
+}
+
 export interface CustomerNote {
   note_id: number;
   customer: string;

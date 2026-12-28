@@ -33,7 +33,7 @@ export function Late({ open }: { open?: string }) {
                     {all.map((d) => (
                       <tr key={d.po_id} aria-current={d.po_id === open || undefined}>
                         <td>
-                          <a href={`#/late/${d.po_id}`}>{d.product}</a>
+                          <a href={`#/late/${encodeURIComponent(d.po_id)}`}>{d.product}</a>
                           <small>
                             {d.supplier_name}, <Due date={d.expected_date} />
                           </small>
@@ -155,7 +155,7 @@ function PlanView(props: { delivery: Delivery; caseId: number; onChange: () => P
 const what = (o: PlannedOrder, p: Plan) =>
   ({
     transfer: `Send from ${p.spare_site}`,
-    express: "Express when it arrives",
+    express: "Send by express", // does not wait for the late delivery
     wait: "Wait for the delivery",
   })[o.option];
 
@@ -164,7 +164,7 @@ function happened(e: HistoryEvent): string {
     case "drafted":
       return "Plan drafted.";
     case "approved":
-      return `Approved${e.detail ? `, ${e.detail.replace(/^1 message\(s\)/, "1 message").replace("message(s)", "messages")}` : ""}.`;
+      return `Approved${e.detail && !e.detail.startsWith("0 ") ? `, ${e.detail.replace(/^1 message\(s\)/, "1 message").replace("message(s)", "messages")}` : ""}.`;
     case "refused":
       return `Refused: ${e.detail}`;
     case "dismissed":

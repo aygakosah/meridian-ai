@@ -63,6 +63,16 @@ resource "azurerm_postgresql_flexible_server_database" "erp" {
   collation = "en_US.utf8"
 }
 
+# A company's own orders, imported through the web page. A separate database, so an import can't
+# touch the Meridian one. No extra cost. After the first apply, once:
+#   uv run python -m data.trial.setup --role id-meridian-late-dev
+resource "azurerm_postgresql_flexible_server_database" "trial" {
+  name      = "trial"
+  server_id = azurerm_postgresql_flexible_server.erp.id
+  charset   = "UTF8"
+  collation = "en_US.utf8"
+}
+
 # 0.0.0.0 is Azure's special value for "allow Azure services" (our Container Apps have no fixed IP
 # without a VNet). It lets any Azure-hosted client *reach* the server; sign-in still needs an Entra
 # identity that we created a role for. Recorded as a risk for Helen.

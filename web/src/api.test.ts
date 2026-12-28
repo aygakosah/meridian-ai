@@ -23,7 +23,7 @@ test("a sleeping service is woken first, and work is sent only once", async () =
     if (url.endsWith("/health") && ++knocks === 1) throw new TypeError("asleep");
     return url.endsWith("/health") ? Response.json({}) : Response.json({ detail: "Busy" }, { status: 503 });
   });
-  await expect(api.upload(new Blob(["%PDF"]))).rejects.toEqual(new ApiError(503, "Busy."));
+  await expect(api.upload(new Blob(["%PDF"], { type: "application/pdf" }))).rejects.toEqual(new ApiError(503, "Busy."));
   expect(calls).toEqual([
     "GET /api/invoices/health",
     "GET /api/invoices/health",

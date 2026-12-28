@@ -58,7 +58,6 @@ class Choice(BaseModel):
 
 
 _CHOICES = TypeAdapter(list[Choice])
-_ORDER = r"SO-\d{6}"
 _MONTHS = "|".join(calendar.month_name[1:])
 _DATE = re.compile(rf"\b(\d{{1,2}})(?:st|nd|rd|th)?(?: of)? ({_MONTHS})\b", re.IGNORECASE)
 _PROMISES = re.compile(r"discount|refund|compensat|voucher|free of charge|credit note", re.I)
@@ -88,16 +87,24 @@ def policy_plan(case: Case) -> dict[str, Option]:
     return {o.order_id: plan[o.order_id] for o in case.orders}
 
 
+def _names(name: str, text: str) -> bool:
+    """`name` is in the text as whole words. "Lee" is not in "Leeds"."""
+    return bool(re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text))
+
+
 def brief_problems(case: Case, text: str) -> list[str]:
     """Key accounts left out, or ordinary customers called key accounts."""
+    # This case's own numbers, whatever they look like, and any invented one that looks like ours.
+    ours = "|".join(re.escape(o.order_id) for o in case.orders)
+    number = rf"(?<![\w-])(?:{ours}|SO-\d{{6}})(?![\w-])"
     keys = {o.order_id for o in case.orders if o.key_account}
-    named = set(re.findall(rf"({_ORDER}) \(key account", text, re.IGNORECASE))
+    named = set(re.findall(rf"({number}) \(key account", text, re.IGNORECASE))
     for sentence in re.split(r"(?<=[.;])\s+", text):
         listing = re.match(r"(?:the )?key accounts?\b", sentence, re.IGNORECASE)
         if listing and not re.search(r"ordinary|non-key", sentence, re.IGNORECASE):
-            named |= set(re.findall(_ORDER, sentence))
+            named |= set(re.findall(number, sentence))
     out = []
-    if missing := [i for i in sorted(keys) if i not in text]:
+    if missing := [i for i in sorted(keys) if not _names(i, text)]:
         out.append(f"Key account orders not named: {', '.join(missing)}.")
     if false := sorted(named - keys):
         out.append(f"Not key accounts: {', '.join(false)}.")
@@ -112,10 +119,13 @@ def message_problems(case: Case, order: Order, new: date, text: str) -> list[str
         out.append(f"The new date, {day(new)}, is missing.")
     if wrong := sorted(dates - {day(new), day(order.promised)}):
         out.append(f"Wrong date: {', '.join(wrong)}.")
-    if order.order_id not in text:
+    if not _names(order.order_id, text):
         out.append(f"The order number, {order.order_id}, is missing.")
     others = [o.customer for o in case.orders if o.customer != order.customer]
-    if any(c in text for c in [*others, case.supplier]) or "key account" in text.lower():
+    # Their own name and product may contain the supplier's: "Bosch drill", supplier "Bosch".
+    rest = text.replace(case.product, "").replace(order.customer, "")
+    private = any(_names(c, rest) for c in [*others, case.supplier])
+    if private or "key account" in text.lower():
         out.append("It says something private about another customer, the supplier or priorities.")
     if _PROMISES.search(text):
         out.append("It offers money or a discount.")

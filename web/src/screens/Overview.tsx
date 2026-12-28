@@ -1,46 +1,25 @@
 import { api } from "../api";
 import { day, plural, pounds, SITES } from "../format";
+import type { Delivery, Workspace } from "../types";
 import { Due, Loaded, useLoad } from "../ui";
 
 /** Only what needs a person now. Everything else is on its own screen. */
-export function Overview() {
+export function Overview({ data }: { data: Workspace }) {
   const late = useLoad(api.deliveries, "late");
+  return (
+    <>
+      <h1>What needs a person today</h1>
+      <Deliveries late={late} />
+      {data === "demo" && <InvoiceTasks />}
+    </>
+  );
+}
+
+function InvoiceTasks() {
   const approvals = useLoad(api.approvals, "approvals");
   const invoices = useLoad(api.invoices, "invoices");
   return (
     <>
-      <h1>What needs a person today</h1>
-      <section className="block">
-        <h2>Supplier deliveries customers are waiting for</h2>
-        <Loaded from={late} what="Loading deliveries…">
-          {(all) => {
-            const open = all.filter((d) => d.plan_status !== "approved");
-            const shown = open.slice(0, 6);
-            if (!open.length) return <p className="empty">No customer is waiting for a delivery without a plan.</p>;
-            return (
-              <>
-                <ul className="todo">
-                  {shown.map((d) => (
-                    <li key={d.po_id}>
-                      <a href={`#/late/${d.po_id}`}>{d.product}</a>
-                      <span>
-                        {d.supplier_name} to {SITES[d.site_id] ?? d.site_id}, {plural(d.orders, "order")} waiting
-                        {d.key_accounts > 0 && `, ${plural(d.key_accounts, "key account")}`}
-                      </span>
-                      <Due date={d.expected_date} />
-                    </li>
-                  ))}
-                </ul>
-                {open.length > shown.length && (
-                  <a className="more" href="#/late">
-                    See all {open.length}
-                  </a>
-                )}
-              </>
-            );
-          }}
-        </Loaded>
-      </section>
       <section className="block">
         <h2>Invoices waiting for your approval</h2>
         <Loaded from={approvals} what="Loading approvals…">
@@ -86,5 +65,41 @@ export function Overview() {
         </Loaded>
       </section>
     </>
+  );
+}
+
+function Deliveries({ late }: { late: ReturnType<typeof useLoad<Delivery[]>> }) {
+  return (
+    <section className="block">
+      <h2>Supplier deliveries customers are waiting for</h2>
+      <Loaded from={late} what="Loading deliveries…">
+        {(all) => {
+          const open = all.filter((d) => d.plan_status !== "approved");
+          const shown = open.slice(0, 6);
+          if (!open.length) return <p className="empty">No customer is waiting for a delivery without a plan.</p>;
+          return (
+            <>
+              <ul className="todo">
+                {shown.map((d) => (
+                  <li key={d.po_id}>
+                    <a href={`#/late/${encodeURIComponent(d.po_id)}`}>{d.product}</a>
+                    <span>
+                      {d.supplier_name} to {SITES[d.site_id] ?? d.site_id}, {plural(d.orders, "order")} waiting
+                      {d.key_accounts > 0 && `, ${plural(d.key_accounts, "key account")}`}
+                    </span>
+                    <Due date={d.expected_date} />
+                  </li>
+                ))}
+              </ul>
+              {open.length > shown.length && (
+                <a className="more" href="#/late">
+                  See all {open.length}
+                </a>
+              )}
+            </>
+          );
+        }}
+      </Loaded>
+    </section>
   );
 }

@@ -56,11 +56,14 @@ export function realServices(): Plugin {
           const all = await terraform();
           const chunks: Buffer[] = [];
           for await (const chunk of req) chunks.push(chunk as Buffer);
-          const reply = await fetch(`${all[names[0]]!.value}/${rest.join("/")}`, {
+          // LATE_URL=http://127.0.0.1:8003 npm run dev: use your own copy of one service.
+          const own = process.env[`${service.toUpperCase()}_URL`];
+          const reply = await fetch(`${own ?? all[names[0]]!.value}/${rest.join("/")}`, {
             method: req.method,
             headers: {
               Authorization: `Bearer ${await token(all[names[1]]!.value)}`,
               "Content-Type": req.headers["content-type"] ?? "application/json",
+              ...(req.headers["x-workspace"] === "trial" && { "X-Workspace": "trial" }),
             },
             body: chunks.length ? Buffer.concat(chunks) : undefined,
           });
