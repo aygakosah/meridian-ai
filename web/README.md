@@ -29,6 +29,7 @@ To get invoices to add, run `uv run python -m data.ap.generate --anchor <date th
 - **Whole-page sign-in, no pop-ups or hidden frames.** Tokens are kept for the browser tab only.
 - **It talks to five addresses.** The content security policy, written at build time from the real addresses (`dev/siteConfig.ts`), blocks everything else. Each service accepts browser calls from this page only (`WEB_ORIGINS`).
 - **The local server adds your token itself**, so it accepts requests from its own page only (`dev/realServices.ts`).
+- **The page's files are hosted in the US (East US 2), and the data is not.** Static Web Apps is not offered in the UK, and West Europe refuses new customers. The browser calls the services in UK South directly.
 - **Services sleep when idle.** The page wakes all four at sign-in and says so when one is slow to start.
 - **Reading confidence is not shown.** In Week 7, wrong dates scored 0.98. A high score would make a mistake look safe.
 

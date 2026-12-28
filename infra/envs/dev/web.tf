@@ -45,9 +45,11 @@ locals {
 }
 
 resource "azurerm_static_web_app" "web" {
-  name                         = "stapp-meridian-dev"
-  resource_group_name          = azurerm_resource_group.dev.name
-  location                     = "westeurope" # not offered in the UK. Only the page's own files live here, never data
+  name                = "stapp-meridian-dev"
+  resource_group_name = azurerm_resource_group.dev.name
+  # Not offered in the UK, and West Europe refuses new customers (28 Dec 2026). Only the page's own
+  # files live here: the browser sends data straight to the services in UK South.
+  location                     = "eastus2"
   sku_tier                     = "Free"
   sku_size                     = "Free"
   preview_environments_enabled = false
@@ -98,12 +100,13 @@ resource "azuread_service_principal_delegated_permission_grant" "web" {
 
 # --- GitHub may publish the page --------------------------------------------------------------
 # Static Web Apps takes a deployment token. GitHub reads it at deploy time with its own identity,
-# so no long-lived secret is stored there. This role can do that on this one app and nothing else.
+# so no long-lived secret is stored there. The role can only do that, and it is granted on this one
+# app only (the assignment below).
 
 resource "azurerm_role_definition" "web_deployer" {
   name        = "Meridian web deployer (dev)"
-  scope       = azurerm_static_web_app.web.id
-  description = "Read one static web app's deployment token."
+  scope       = azurerm_resource_group.dev.id # the smallest place a custom role can be stored
+  description = "Read a static web app's deployment token."
   permissions {
     actions = ["Microsoft.Web/staticSites/read", "Microsoft.Web/staticSites/listSecrets/action"]
   }
