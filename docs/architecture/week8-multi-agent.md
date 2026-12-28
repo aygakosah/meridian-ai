@@ -95,8 +95,42 @@ About $0.50 of tokens for the main comparison. No new Azure resources. The ERP d
 ## GATE 2: three workflows with evals
 | Workflow | Eval | Runs in Azure? |
 |---|---|---|
-| Ops agent on ERP data (Week 6) | 12 of 12, twice | The tool server is deployed. The agent runs from a laptop |
-| Supplier invoices (Week 7) | 100 of 100 in the right place, 0 wrongly paid | Uses the live queue and database. Runs from a laptop |
+| Ops agent on ERP data (Week 6) | 12 of 12, twice | Yes, since 28 December |
+| Supplier invoices (Week 7) | 100 of 100 in the right place, 0 wrongly paid | Yes, since 28 December |
 | Late deliveries (Week 8) | 29 of 31 completed runs (`code_first`) | Runs from a laptop |
 
-**Met for code and evals. Not met for "deployed in dev".** Deployment moves to January with the canary and rollback work.
+**Met for code and evals on 22 December.** The first two were deployed on 28 December. Late deliveries is built as a service (below) and waits for its first `terraform apply`.
+
+## As a service (28 Dec)
+
+```
+ coordinator ─► API ─► case built from the ERP ─► code shares out the stock ─► agent writes the words
+                                                                                     │
+                        approved ◄── checked again ◄── a person edits and approves ◄── draft
+```
+
+| Piece | File |
+|---|---|
+| List, plan, approve, dismiss, customer notes | `services/disruption/app.py` |
+| Case from the ERP, the checks, Postgres | `services/disruption/store.py` |
+| Late deliveries that several customers wait for, and spare stock | `data/erp/late.py` |
+| Tables, rights, login | `data/late/` |
+| Identity, sign-in, app | `infra/envs/dev/late.tf` |
+
+**What had to change to run on ERP data**
+- **The ERP had no stock figures**, so there was nothing to share out. `erp.stock` holds spare units per site.
+- **The date check knew only January and February**, the months in the eval. In any other month a wrong date would have reached a customer. It now knows all twelve.
+- **"Tell the customer" follows the date, not the option.** An express order that still arrives on time needs no message.
+- **Two plans can't promise the same stock.** Approvals for one product happen one at a time, and stock promised by approved plans is taken off.
+- **A draft goes stale.** If the orders, stock or dates have changed since, approval is refused.
+
+**The supplier's email never reaches the model.** The coordinator types the new date.
+
+**Nothing is sent.** An approved plan records what a person agreed to. Sending needs a mail service.
+
+**Our assumptions, for Tom:** express takes 5 working days, a delivery reaches customers 1 working day after it arrives, and only one other site supplies the spare stock.
+
+**Results (28 Dec)**
+- Week 8 eval on the changed rules, `code_first`: 32 of 32, two runs of 16 cases.
+- From a laptop with the live ERP and model: six plans, 11 to 15 s each, every message written by the model on the first try. One approved.
+- Tests on a real Postgres cover the model being down, two approvals at once, a person typing a wrong date, and the service trying to edit its own history.

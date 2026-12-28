@@ -17,6 +17,7 @@ from azure.identity import AzureCliCredential
 
 from data.ap.generate import BUYERS, generate_ap
 from data.erp.generate import generate
+from data.erp.late import generate_late
 
 HOST = "psql-meridian-dev-6600.postgres.database.azure.com"
 HERE = Path(__file__).parent
@@ -30,6 +31,7 @@ TABLES = [
     "orders",
     "order_lines",
     "shipments",
+    "stock",
 ]
 
 
@@ -49,11 +51,12 @@ def connect(dbname: str = "erp") -> psycopg.Connection:
 
 def load(conn: psycopg.Connection, anchor: date) -> None:
     data = generate(anchor)
+    late = generate_late(data, anchor)
     with conn.cursor() as cur:
         cur.execute((HERE / "schema.sql").read_text(encoding="utf-8"))
         cur.execute((HERE / "roles.sql").read_text(encoding="utf-8"))
         for table in TABLES:
-            rows = getattr(data, table)
+            rows = getattr(data, table, []) + getattr(late, table, [])
             if table == "purchase_orders":
                 # Ops POs are received in full; AP POs (Week 7) carry their own received quantity.
                 rows = [(*po, po[4] if po[6] else None, BUYERS[po[1]]) for po in rows]
@@ -62,10 +65,11 @@ def load(conn: psycopg.Connection, anchor: date) -> None:
                 for row in rows:
                     cp.write_row(row)
             print(f"{table:16} {len(rows):6}")
-        # AP state lives in its own schema and is kept. Its read access to `erp` has to be granted
-        # again, because schema.sql dropped the tables it was on.
-        for name in ("schema.sql", "roles.sql"):
-            cur.execute((HERE.parent / "ap" / name).read_text(encoding="utf-8"))
+        # Invoice and late-delivery state live in their own schemas and are kept. Their read access
+        # has to be granted again, because schema.sql dropped the tables it was on.
+        for service in ("ap", "late"):
+            for name in ("schema.sql", "roles.sql"):
+                cur.execute((HERE.parent / service / name).read_text(encoding="utf-8"))
         cur.execute("ANALYZE")
     print(f"loaded, anchor date {anchor}")
 

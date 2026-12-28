@@ -33,6 +33,7 @@ env:
   OPS_APP: ca-ops-agent-dev # the ops agent, same image again
   AP_APP: ca-ap-dev # supplier invoices, same image again
   AP_JOBS: caj-ap-post-dev caj-ap-daily-dev
+  LATE_APP: ca-late-dev # late deliveries, same image again
 
 jobs:
   deploy:
@@ -135,4 +136,21 @@ jobs:
           done
           code=$(curl -s -o /dev/null -w "%{http_code}" "https://$FQDN/invoices")
           echo "/invoices without a token -> $code"
+          test "$code" = "401"
+
+      - name: Deploy the late-delivery API (same image)
+        run: |
+          if ! az containerapp show -n "$LATE_APP" -g "$RESOURCE_GROUP" -o none 2>/dev/null; then
+            echo "$LATE_APP not created yet (terraform apply pending): skipping"; exit 0
+          fi
+          az containerapp update -n "$LATE_APP" -g "$RESOURCE_GROUP" --image "$IMAGE" \
+            --query "properties.latestRevisionName" -o tsv
+          FQDN=$(az containerapp show -n "$LATE_APP" -g "$RESOURCE_GROUP" \
+            --query "properties.configuration.ingress.fqdn" -o tsv)
+          for i in $(seq 1 12); do
+            if curl -fsS "https://$FQDN/health"; then break; fi
+            echo "not ready yet ($i/12)"; sleep 10
+          done
+          code=$(curl -s -o /dev/null -w "%{http_code}" "https://$FQDN/deliveries")
+          echo "/deliveries without a token -> $code"
           test "$code" = "401"

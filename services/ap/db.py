@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-import psycopg
 from azure.core.credentials_async import AsyncTokenCredential
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -13,8 +12,7 @@ from services.ap.note import NOTE_MAX_TOKENS
 from services.ap.store import Conn
 from services.knowledge.llm import FoundryChatClient
 from services.knowledge.settings import Settings
-
-PG_SCOPE = "https://ossrdbms-aad.database.windows.net/.default"
+from services.pg import connect_as
 
 
 class ApSettings(BaseSettings):
@@ -37,13 +35,7 @@ class ApSettings(BaseSettings):
 
 @asynccontextmanager
 async def connect(s: ApSettings, credential: AsyncTokenCredential) -> AsyncIterator[Conn]:
-    token = (await credential.get_token(PG_SCOPE)).token
-    async with await psycopg.AsyncConnection.connect(
-        host=s.db_host, dbname=s.db_name, user=s.db_user, password=token, sslmode="require",
-        connect_timeout=10, options="-c statement_timeout=10000", autocommit=True,
-    ) as conn:  # fmt: skip
-        # autocommit: each `async with conn.transaction()` is then a whole transaction by itself.
-        await conn.execute("SET ROLE ap_service")
+    async with connect_as("ap_service", s.db_host, s.db_name, s.db_user, credential) as conn:
         yield conn
 
 
