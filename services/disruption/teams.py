@@ -162,7 +162,7 @@ async def _work(
                 )
                 if notes:
                     task += f"\n\nnotes:\n{json.dumps(notes, indent=1)}"
-                version = 2 if notes else 1
+                version = 4 if notes else 3
                 agent = _agent(client, meter, "disruption-words", tools, version=version)
                 await agent.run(task)
             else:

@@ -17,6 +17,7 @@ import psycopg
 import pytest
 
 from data.erp.load import load
+from data.trial.setup import prepare
 from services.ap.store import Conn
 
 ANCHOR = date(2026, 12, 21)
@@ -40,6 +41,17 @@ def db_url() -> str:
         pytest.fail("these tests delete data: AP_TEST_DB must be on this machine")
     with psycopg.connect(url) as conn:
         load(conn, ANCHOR)
+    return url
+
+
+@pytest.fixture(scope="session")
+def trial_url(db_url: str) -> str:
+    url = db_url.rsplit("/", 1)[0] + "/trial"
+    with psycopg.connect(db_url, autocommit=True) as conn:
+        conn.execute("DROP DATABASE IF EXISTS trial")
+        conn.execute("CREATE DATABASE trial")
+    with psycopg.connect(url) as conn:
+        prepare(conn)
     return url
 
 

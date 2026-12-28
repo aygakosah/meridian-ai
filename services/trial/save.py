@@ -96,7 +96,7 @@ async def replace_orders(conn: Conn, lines: list[Line], left_out: int, oid: str)
         shipments = [
             (
                 f"SH-{n + 1}", x.order, carriers.of(x.carrier),
-                x.despatched or x.delivered or x.promised, x.delivered,
+                x.despatched, x.delivered,
             )
             for n, x in enumerate(sent)
         ]  # fmt: skip
@@ -114,7 +114,7 @@ async def replace_orders(conn: Conn, lines: list[Line], left_out: int, oid: str)
         )  # fmt: skip
         await _copy(
             conn, "erp.orders",
-            ((x.order, customers.of(x.customer), x.site, x.ordered or x.promised, x.promised,
+            ((x.order, customers.of(x.customer), x.site, x.ordered, x.promised,
               x.status) for x in orders.values()),
         )  # fmt: skip
         await _copy(

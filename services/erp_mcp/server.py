@@ -7,7 +7,8 @@ Errors from the database are never passed to the agent: it gets a short, safe me
 import json
 import logging
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import date, timedelta
 from typing import Annotated, Any
 
@@ -18,6 +19,7 @@ from mcp.server.auth.settings import AuthSettings
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import AnyHttpUrl, Field
+from starlette.applications import Starlette
 
 from services.erp_mcp import queries
 from services.erp_mcp.db import Db
@@ -59,9 +61,11 @@ def _caller() -> str:
     return tok.subject or "unknown" if tok else "local"  # "local" = in-process tests and scripts
 
 
-async def _audited(tool: str, args: dict[str, Any], run: Callable[[], Awaitable[Any]]) -> Any:
+async def audited(
+    tool: str, args: dict[str, Any], run: Callable[[], Awaitable[Any]], data: str = "meridian"
+) -> Any:
     started = time.perf_counter()
-    entry: dict[str, Any] = {"tool": tool, "caller": _caller(), "args": args}
+    entry: dict[str, Any] = {"tool": tool, "data": data, "caller": _caller(), "args": args}
     try:
         result = await run()
     except ToolError as err:  # our own validation: safe to show the agent
@@ -120,7 +124,7 @@ def build_server(
         async def run() -> Any:
             return await queries.get_order(db, order_id)
 
-        order = await _audited(s1.name, {"order_id": order_id}, run)
+        order = await audited(s1.name, {"order_id": order_id}, run)
         return order if order is not None else {"not_found": True, "order_id": order_id}
 
     @mcp.tool(name=s2.name, description=s2.description, annotations=READ_ONLY)
@@ -131,7 +135,7 @@ def build_server(
         async def run() -> Any:
             return await queries.list_at_risk_orders(db, site, days_ahead)
 
-        result: dict[str, Any] = await _audited(
+        result: dict[str, Any] = await audited(
             s2.name, {"site": site, "days_ahead": days_ahead}, run
         )
         return result
@@ -149,7 +153,7 @@ def build_server(
             check_period(start_date, end_date, today())
             return await queries.get_delivery_performance(db, group_by, start_date, end_date, site)
 
-        result: dict[str, Any] = await _audited(s3.name, args, run)
+        result: dict[str, Any] = await audited(s3.name, args, run)
         return result
 
     sql_tool = load_prompt("erp-sql.tool", sql_prompt_version)
@@ -173,16 +177,31 @@ def build_server(
             return await queries.run_sql(db, checked)
 
         # The SQL goes into the audit log (capped), so every query the model wrote can be reviewed.
-        result: dict[str, Any] = await _audited("query_erp", {"sql": sql[:1000]}, run)
+        result: dict[str, Any] = await audited("query_erp", {"sql": sql[:1000]}, run)
         return result
 
     return mcp
 
 
-def auth_settings(tenant_id: str, public_url: str, scope: str) -> AuthSettings:
+def combine(first: Starlette, *others: Starlette) -> Starlette:
+    """Several MCP servers in one app, each at its own path. All must use the same sign-in: the
+    token is checked by the first one's middleware."""
+
+    @asynccontextmanager
+    async def lifespan(_: Starlette) -> AsyncIterator[None]:
+        async with AsyncExitStack() as stack:
+            for app in (first, *others):
+                await stack.enter_async_context(app.router.lifespan_context(app))
+            yield
+
+    routes = [r for app in (first, *others) for r in app.routes]
+    return Starlette(routes=routes, middleware=first.user_middleware, lifespan=lifespan)
+
+
+def auth_settings(tenant_id: str, public_url: str, scope: str, path: str = "/mcp") -> AuthSettings:
     return AuthSettings(
         issuer_url=AnyHttpUrl(f"https://login.microsoftonline.com/{tenant_id}/v2.0"),
-        resource_server_url=AnyHttpUrl(f"{public_url.rstrip('/')}/mcp"),
+        resource_server_url=AnyHttpUrl(f"{public_url.rstrip('/')}{path}"),
         required_scopes=[scope],
         # Entra puts our app's client id in `aud`, not this URL; the validator checks `aud`.
         validate_token_resource=False,

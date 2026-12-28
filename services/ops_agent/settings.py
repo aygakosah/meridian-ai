@@ -15,6 +15,13 @@ class OpsSettings(BaseSettings):
 
     prompt_id: str = "ops-agent.system"
     prompt_version: int = 3
+    # A company's own imported orders: their own prompt, and their own address on the same server.
+    imported_prompt_id: str = "ops-agent-imported.system"
+    imported_prompt_version: int = 1
+
+    @property
+    def imported_mcp_url(self) -> str:
+        return self.mcp_url.removesuffix("/mcp") + "/trial/mcp"
 
     # Loop limits: an agent that keeps calling tools is a cost and latency bug.
     max_tool_calls: int = 6

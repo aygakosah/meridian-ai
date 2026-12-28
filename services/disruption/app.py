@@ -9,7 +9,7 @@ import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from datetime import date, datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any
 
 import psycopg
 from agent_framework.openai import OpenAIChatCompletionClient
@@ -30,13 +30,11 @@ from services.knowledge.auth import Authenticator, EntraTokenValidator, User
 from services.limits import HourlyLimit
 from services.pg import Conn, connect_as
 from services.trial.api import trial_routes
-from services.web import allow_web, sign_in
+from services.web import Workspace, allow_web, sign_in
 
 logger = logging.getLogger("late.app")
 MODEL_SCOPE = "https://cognitiveservices.azure.com/.default"
 Write = Callable[[Desk, dict[str, list[str]]], Awaitable[str]]  # returns what went wrong, or ""
-
-Workspace = Literal["demo", "trial"]
 
 
 class LateSettings(BaseSettings):

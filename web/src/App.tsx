@@ -21,7 +21,7 @@ const SCREENS = [
   ["import", "Import orders"],
 ] as const;
 
-const DEMO_ONLY = new Set(["invoices", "operations", "documents"]);
+const DEMO_ONLY = new Set(["invoices", "documents"]);
 
 function useRoute(): [string, string | undefined] {
   const [hash, setHash] = useState(location.hash);
@@ -83,15 +83,16 @@ export function App({ name, problem }: { name: string | null; problem?: string }
       </nav>
       <main>
         {data === "trial" && DEMO_ONLY.has(screen) && (
-          <p className="caution">This screen still shows the Meridian demo. Imported orders work in Late deliveries.</p>
+          <p className="caution">This screen still shows the Meridian demo. Imported orders work in Late deliveries and Ask about orders.</p>
         )}
         {screen === "" && <Overview key={data} data={data} />}
         {screen === "late" && <Late key={data} open={item} />}
         {screen === "import" && <Import />}
         {screen === "invoices" && <Invoices open={item} />}
-        {/* These two stay in place while hidden, so an answer is not lost by looking elsewhere. */}
+        {/* These two stay in place while hidden, so an answer is not lost by looking elsewhere.
+            Changing the data does clear the first: old answers would be about other orders. */}
         <div hidden={screen !== "operations"}>
-          <Operations />
+          <Operations key={data} data={data} />
         </div>
         <div hidden={screen !== "documents"}>
           <Documents />

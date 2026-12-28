@@ -38,9 +38,11 @@ class FakeAgent:
     def __init__(self, error: BaseException | None = None, wait: float = 0) -> None:
         self.error, self.wait = error, wait
         self.seen: list[tuple[str, str]] = []
+        self.data: list[str] = []
 
-    async def __call__(self, question: str, erp_token: str) -> OpsAnswer:
+    async def __call__(self, question: str, erp_token: str, workspace: str) -> OpsAnswer:
         self.seen.append((question, erp_token))
+        self.data.append(workspace)
         await asyncio.sleep(self.wait)
         if self.error:
             raise self.error
@@ -76,6 +78,16 @@ def test_the_erp_sees_the_users_token_never_the_one_they_sent_us() -> None:
     with client(agent) as c:
         assert post(c).status_code == 200
     assert agent.seen == [(QUESTION, "erp-token-for-user-oid-1")]
+
+
+def test_the_page_says_which_data_and_unknown_data_is_refused() -> None:
+    agent = FakeAgent()
+    with client(agent) as c:
+        for name in ("trial", "demo"):
+            assert post(c, headers=AUTH | {"X-Workspace": name}).status_code == 200
+        assert post(c).status_code == 200  # nothing said: the Meridian data
+        assert post(c, headers=AUTH | {"X-Workspace": "erp"}).status_code == 422
+    assert agent.data == ["trial", "demo", "demo"]
 
 
 def test_answer_shows_what_was_looked_up_and_the_cost() -> None:
@@ -137,7 +149,7 @@ def test_failures_have_a_plain_answer_and_no_detail(error: Exception, status: in
 
 def test_erp_outage_is_503_and_says_the_order_may_still_exist() -> None:
     class Outage(FakeAgent):
-        async def __call__(self, question: str, erp_token: str) -> OpsAnswer:
+        async def __call__(self, question: str, erp_token: str, workspace: str) -> OpsAnswer:
             return OpsAnswer(text=ERP_DOWN, prompt="p", outcome="erp_unavailable")
 
     with client(Outage()) as c:

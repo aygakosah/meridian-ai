@@ -9,10 +9,13 @@ does not decide whether text is hostile. It leaves an attacker very little room.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from typing import Any
 
 MAX_CHARS = 60  # the longest real description in the catalogue is under 30
 REMOVED = "[removed]"
+CODE_KEYS = ("order_id", "po_id")
+CODE = re.compile(r"[A-Za-z0-9][\w/.-]{0,29}(#\d+)?")  # what services/trial/check.py lets in
 
 _TOP_LEVEL = "com|net|org|io|co|uk|info|biz|app|dev|example|test"
 LINK = re.compile(
@@ -30,19 +33,31 @@ def clean(text: str) -> str:
     return text if len(text) <= MAX_CHARS else text[:MAX_CHARS].rstrip() + "..."
 
 
+def is_code(value: Any) -> bool:
+    """An order or delivery number. "0045001234" is a normal order number, and looks like a phone
+    number. It can still never be a link."""
+    return isinstance(value, str) and bool(CODE.fullmatch(value)) and not LINK.search(value)
+
+
+def clean_row(row: dict[str, Any]) -> dict[str, Any]:
+    return {k: v if k in CODE_KEYS and is_code(v) else clean_value(v) for k, v in row.items()}
+
+
 def clean_value(value: Any) -> Any:
     """Clean every piece of text in a value, however deep: at-risk orders carry their suppliers in
     a list of records."""
     if isinstance(value, str):
         return clean(value)
     if isinstance(value, dict):
-        return {k: clean_value(v) for k, v in value.items()}
+        return clean_row(value)
     if isinstance(value, list):
         return [clean_value(v) for v in value]
     return value
 
 
-def has_contact_details(text: str) -> bool:
+def has_contact_details(text: str, codes: Iterable[str] = ()) -> bool:
     """An answer about orders never needs a link or a phone number. If one is there, somebody
-    planted it."""
+    planted it. `codes` are the order numbers that were looked up: those may be repeated."""
+    for code in sorted(filter(is_code, codes), key=len, reverse=True):
+        text = text.replace(code, "(number)")
     return bool(LINK.search(text) or PHONE.search(text))
