@@ -163,6 +163,10 @@ resource "azurerm_container_app" "ops_agent" {
       memory  = "1Gi"
 
       env {
+        name  = "WEB_ORIGINS" # the only page that may call this from a browser (web.tf)
+        value = local.web_origin
+      }
+      env {
         name  = "OPS_AZURE_ENDPOINT"
         value = "https://${azurerm_cognitive_account.foundry.custom_subdomain_name}.cognitiveservices.azure.com"
       }

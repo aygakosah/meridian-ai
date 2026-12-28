@@ -1,11 +1,27 @@
-"""Sign-in for a FastAPI app: the caller is whoever the signed Entra token says, or 401."""
+"""What the web page needs from a FastAPI app: sign-in, and permission to call it from a browser."""
 
+import os
 from collections.abc import Awaitable, Callable
 from typing import Annotated
 
 from fastapi import FastAPI, Header, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 
 from services.knowledge.auth import Authenticator, AuthError, User, bearer_token
+
+
+def allow_web(app: FastAPI) -> None:
+    """Let our own web page call this app. WEB_ORIGINS lists exact addresses, separated by spaces.
+
+    Unset = no page may. This is not a login: every request still needs the person's token.
+    """
+    if origins := os.environ.get("WEB_ORIGINS", "").split():
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=origins,
+            allow_methods=["GET", "POST", "DELETE"],
+            allow_headers=["Authorization", "Content-Type"],
+        )
 
 
 def sign_in(app: FastAPI) -> Callable[..., Awaitable[User]]:

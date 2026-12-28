@@ -1,0 +1,48 @@
+# The web page
+
+One React page over the four Meridian services.
+
+| Screen | What a person does there | Service |
+|---|---|---|
+| Today | Sees only what needs a person now | late deliveries, invoices |
+| Late deliveries | Enters a supplier's new date, checks the plan and messages, approves or dismisses | `services/disruption` |
+| Invoices | Adds a PDF, reads what was found, approves or rejects | `services/ap` |
+| Ask about orders | Asks a question, and sees which site and dates were looked up | `services/ops_agent` |
+| Ask about policy | Asks a question, and sees the documents behind the answer | `services/knowledge` |
+
+## Run it
+
+You need `az login` and access to the dev Terraform state. The page then uses the real dev services as you.
+
+```bash
+cd web
+npm ci
+npm run dev      # http://127.0.0.1:5173
+npm test
+```
+
+To get invoices to add, run `uv run python -m data.ap.generate --anchor <date the ERP data was loaded>`. The PDFs are written to `data/ap/out/`.
+
+## Decisions
+
+- **No server and no secrets.** The page is static files. Each service checks the person's own token, so the page can't give anyone more access than they already have.
+- **Whole-page sign-in, no pop-ups or hidden frames.** Tokens are kept for the browser tab only.
+- **It talks to five addresses.** The content security policy, written at build time from the real addresses (`dev/siteConfig.ts`), blocks everything else. Each service accepts browser calls from this page only (`WEB_ORIGINS`).
+- **The local server adds your token itself**, so it accepts requests from its own page only (`dev/realServices.ts`).
+- **Services sleep when idle.** The page wakes all four at sign-in and says so when one is slow to start.
+- **Reading confidence is not shown.** In Week 7, wrong dates scored 0.98. A high score would make a mistake look safe.
+
+## What it can't do
+
+- Send a message or move stock. Approving a plan records the decision.
+- Clear an invoice that has a problem. The service has no rule yet for who may override a failed check.
+- Load another company's orders.
+
+## First deployment
+
+1. `az provider register --namespace Microsoft.Web` (once per subscription)
+2. `terraform apply` in `infra/envs/dev`
+3. `gh variable set WEB_CONFIG --body "$(terraform output -raw web_config)"`
+4. Run the `deploy-web` workflow. Later merges deploy on their own.
+
+Cost: £0 (Static Web Apps Free plan).

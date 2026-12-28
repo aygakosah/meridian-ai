@@ -146,7 +146,7 @@ resource "azurerm_container_app" "ap" {
       memory  = "1Gi"
 
       dynamic "env" {
-        for_each = local.ap_env
+        for_each = merge(local.ap_env, { WEB_ORIGINS = local.web_origin })
         content {
           name  = env.key
           value = env.value

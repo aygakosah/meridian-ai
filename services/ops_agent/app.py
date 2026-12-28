@@ -37,6 +37,7 @@ from services.knowledge.obo import OboTokens, TokenExchangeError, TokenProvider
 from services.limits import HourlyLimit
 from services.ops_agent.agent import OpsAnswer, ask, build_agent
 from services.ops_agent.settings import OpsSettings
+from services.web import allow_web
 
 logger = logging.getLogger("ops_agent")
 
@@ -126,6 +127,7 @@ def create_app(
                     obo.close()
 
     app = FastAPI(title="Meridian ops agent", lifespan=lifespan)
+    allow_web(app)
     if telemetry.setup("ops-agent"):
         FastAPIInstrumentor.instrument_app(app, excluded_urls="health")
 

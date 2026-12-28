@@ -1,0 +1,81 @@
+# Publishes the web page (web/) to Azure Static Web Apps on every merge to main that touches it.
+# Signs in with OIDC like deploy-dev. The deployment token is read at deploy time, masked, and
+# never stored in GitHub.
+name: deploy-web
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - ".github/workflows/deploy-web.yml"
+  workflow_dispatch: # after the first `terraform apply`, and whenever WEB_CONFIG changes
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-web
+  cancel-in-progress: false
+
+env:
+  RESOURCE_GROUP: rg-meridian-dev-uks
+  SITE: stapp-meridian-dev
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: dev # must match the federated credential subject
+    if: vars.WEB_CONFIG != '' # set once from `terraform output -raw web_config`. No secrets in it
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Build
+        working-directory: web
+        env:
+          VITE_WEB_CONFIG: ${{ vars.WEB_CONFIG }}
+        run: npm ci --ignore-scripts && npm run build
+
+      - name: Azure login (OIDC, no secret)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Read the deployment token
+        id: site
+        run: |
+          TOKEN=$(az staticwebapp secrets list -n "$SITE" -g "$RESOURCE_GROUP" --query properties.apiKey -o tsv)
+          echo "::add-mask::$TOKEN"
+          echo "token=$TOKEN" >> "$GITHUB_OUTPUT"
+          echo "host=$(az staticwebapp show -n "$SITE" -g "$RESOURCE_GROUP" --query defaultHostname -o tsv)" >> "$GITHUB_OUTPUT"
+
+      - name: Publish
+        uses: Azure/static-web-apps-deploy@v1
+        with:
+          action: upload
+          azure_static_web_apps_api_token: ${{ steps.site.outputs.token }}
+          app_location: web/dist
+          skip_app_build: true
+          skip_api_build: true
+
+      - name: Smoke test (the new page is served, with its security headers)
+        env:
+          HOST: ${{ steps.site.outputs.host }}
+        run: |
+          script=$(grep -o '/assets/index-[^"]*\.js' web/dist/index.html)
+          for i in $(seq 1 12); do
+            if curl -fsS "https://$HOST/" | grep -q "$script"; then break; fi
+            echo "not served yet ($i/12)"; sleep 5
+          done
+          curl -fsS "https://$HOST/" | grep -q "$script"
+          curl -fsSI "https://$HOST/" | grep -i "content-security-policy: default-src 'none'"
+          echo "Published https://$HOST"

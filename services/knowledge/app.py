@@ -46,6 +46,7 @@ from services.knowledge.search_tokens import (
 from services.knowledge.settings import Settings
 from services.knowledge.triage import route, triage_email
 from services.knowledge.triage_schema import TicketTriage
+from services.web import allow_web
 
 logger = logging.getLogger("knowledge")
 
@@ -191,6 +192,7 @@ def create_app(
                 real_tokens.close()
 
     app = FastAPI(title="Meridian knowledge assistant", lifespan=lifespan)
+    allow_web(app)
     if telemetry.setup("knowledge"):
         FastAPIInstrumentor.instrument_app(app, excluded_urls="health")
 

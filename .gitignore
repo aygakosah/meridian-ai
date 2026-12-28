@@ -43,3 +43,6 @@ data/ap/out/
 # Personal notes
 CLAUDE.local.md
 private/
+
+# Web page build
+web/dist/

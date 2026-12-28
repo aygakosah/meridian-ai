@@ -9,6 +9,7 @@ All notable changes, one entry per weekly tag. Format: [Keep a Changelog](https:
 - **Supplier invoices as a service** (`services/ap/app.py`): upload a PDF, follow it, approve or reject. The worker runs as two jobs: when a message arrives, and every working morning, when held invoices are checked again.
 - **Late deliveries as a service** (`services/disruption/app.py`): plans built from the ERP, approved by a person, with customer notes in Postgres. Spare stock added to the synthetic ERP.
 - CI imports every service inside the image it builds, so a package missing from the image fails the pull request.
+- **Web page** (`web/`): one React page over the four services, with Entra sign-in. It lists what needs a person today, takes invoice PDFs, plans late deliveries, and answers questions about orders and policy with what was looked up. Not deployed until its first `terraform apply`.
 ### Fixed
 - An ERP outage is no longer reported as "order not found". An agent that corrects a failed query keeps its answer.
 - "Last month" can be answered on any day of the month: the ERP tools go back 62 days, not 56, and the generated data starts 70 days back (prompts `ops-agent.system` v3, `erp-tools` v2, `erp-sql.tool` v2).
@@ -17,6 +18,7 @@ All notable changes, one entry per weekly tag. Format: [Keep a Changelog](https:
 - Questions about orders placed in a period use the order date, not the promised date (prompt `erp-sql.tool` v3, three new eval questions).
 ### Known limitations
 - The agent sometimes forgets to leave out cancelled orders (`sql-009`).
+- An invoice with a problem can be read but not cleared in the system: who may override a failed check has not been decided.
 
 ## [0.9.0] - 2026-12-22 (Week 9)
 ### Added

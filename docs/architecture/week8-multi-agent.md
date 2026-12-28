@@ -99,7 +99,7 @@ About $0.50 of tokens for the main comparison. No new Azure resources. The ERP d
 | Supplier invoices (Week 7) | 100 of 100 in the right place, 0 wrongly paid | Yes, since 28 December |
 | Late deliveries (Week 8) | 29 of 31 completed runs (`code_first`) | Runs from a laptop |
 
-**Met for code and evals on 22 December.** The first two were deployed on 28 December. Late deliveries is built as a service (below) and waits for its first `terraform apply`.
+**Met for code and evals on 22 December.** The first two were deployed on 28 December. Late deliveries went live as a service (below) the same day: a plan took 3 seconds, a customer message with a wrong date was refused, and a second approval of the same plan was refused.
 
 ## As a service (28 Dec)
 

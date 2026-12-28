@@ -42,7 +42,7 @@ from services.knowledge.auth import (
     User,
 )
 from services.limits import HourlyLimit
-from services.web import sign_in
+from services.web import allow_web, sign_in
 
 logger = logging.getLogger("ap.app")
 
@@ -188,6 +188,7 @@ def create_app(
     app.state.authenticator, app.state.open_conn = authenticator, open_conn
     app.state.parts, app.state.limit = parts, HourlyLimit(uploads_per_hour)
     sending = asyncio.Lock()  # one Service Bus sender, one message batch at a time
+    allow_web(app)
     if telemetry.setup("ap-api"):
         FastAPIInstrumentor.instrument_app(app, excluded_urls="health")
 
