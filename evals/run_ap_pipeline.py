@@ -18,7 +18,6 @@ import json
 import sys
 import time
 from collections import Counter
-from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -33,15 +32,14 @@ from services import telemetry
 from services.ap.db import ApSettings, connect
 from services.ap.extract import USD_PER_PAGE
 from services.ap.matching import Outcome
-from services.ap.note import NOTE_MAX_TOKENS, NoteResult, build_facts, write_note
+from services.ap.note import NOTE_MAX_TOKENS, NoteResult
+from services.ap.pipeline import Models, check
 from services.ap.queue import ServiceBusQueue
 from services.ap.store import rows
-from services.ap.suggest import suggest_po
 from services.ap.worker import one_pass
-from services.ap.workflow import STATUS, intake, save_note
+from services.ap.workflow import STATUS
 from services.knowledge.app import cost_usd
 from services.knowledge.llm import ChatClient, FoundryChatClient, ParsedResult
-from services.knowledge.prompts import load_prompt
 from services.knowledge.settings import Settings
 
 
@@ -71,11 +69,7 @@ async def main() -> int:
     settings = Settings(structured_max_output_tokens=NOTE_MAX_TOKENS)  # type: ignore[call-arg]
     foundry = FoundryChatClient(settings)
     llm = Metered(foundry, settings)
-    suggester = partial(
-        suggest_po, llm, load_prompt("po-suggest.system", 1), settings.deployment
-    )  # fmt: skip
-    writer = load_prompt("exception-writer.system", 1)
-    evaluator = load_prompt("exception-evaluator.system", 1)
+    models = Models(llm, settings.deployment)  # the same steps as the deployed service
     s = ApSettings()  # type: ignore[call-arg]  # from AP_ environment variables
     notes: dict[str, NoteResult] = {}
 
@@ -89,15 +83,11 @@ async def main() -> int:
                         # The PDF was read before this loop, and is often cached. Its price
                         # still belongs to the invoice.
                         telemetry.add_cost(USD_PER_PAGE)
-                        d = await intake(conn, i, invoices[i], ANCHOR, suggester=suggester)
+                        d, note = await check(conn, i, invoices[i], ANCHOR, models)
                         if d:
                             t.outcome = d.outcome.value
-                        if d and d.outcome == Outcome.EXCEPTION:
-                            facts = build_facts(invoices[i], d)
-                            notes[i] = await write_note(
-                                llm, writer, evaluator, settings.deployment, facts
-                            )
-                            await save_note(conn, i, notes[i])
+                        if note:
+                            notes[i] = note
 
         try:
             while await queue.process(ignore):

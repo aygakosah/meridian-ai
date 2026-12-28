@@ -15,8 +15,9 @@ from fastapi.testclient import TestClient
 
 from services.knowledge.auth import AuthError, User
 from services.knowledge.obo import TokenExchangeError
+from services.limits import HourlyLimit
 from services.ops_agent.agent import ERP_DOWN, OpsAnswer, ToolCall
-from services.ops_agent.app import QuestionLimit, create_app
+from services.ops_agent.app import create_app
 from services.ops_agent.settings import OpsSettings
 from tests.unit.auth_fakes import AUTH, AcceptTestToken
 
@@ -164,7 +165,7 @@ def test_hourly_limit_stops_the_extra_question() -> None:
 
 def test_limit_is_per_person_and_frees_up_after_an_hour() -> None:
     now = [0.0]
-    limit = QuestionLimit(1, clock=lambda: now[0])
+    limit = HourlyLimit(1, clock=lambda: now[0])
     assert limit.allow("ann") and not limit.allow("ann")
     assert limit.allow("bob")
     now[0] = 3600

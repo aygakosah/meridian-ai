@@ -9,7 +9,10 @@ import psycopg
 from azure.core.credentials_async import AsyncTokenCredential
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from services.ap.note import NOTE_MAX_TOKENS
 from services.ap.store import Conn
+from services.knowledge.llm import FoundryChatClient
+from services.knowledge.settings import Settings
 
 PG_SCOPE = "https://ossrdbms-aad.database.windows.net/.default"
 
@@ -26,6 +29,10 @@ class ApSettings(BaseSettings):
     queue: str = "ap-posting"
     auth_tenant_id: str = ""  # approval API only
     auth_client_id: str = ""
+    auth_scope: str = "Invoices.Approve"
+    azure_endpoint: str = ""  # reading PDFs, PO suggestions and notes
+    deployment: str = "gpt-4.1-mini"
+    uploads_per_hour: int = 20  # for one person: each costs about 1p
 
 
 @asynccontextmanager
@@ -38,3 +45,13 @@ async def connect(s: ApSettings, credential: AsyncTokenCredential) -> AsyncItera
         # autocommit: each `async with conn.transaction()` is then a whole transaction by itself.
         await conn.execute("SET ROLE ap_service")
         yield conn
+
+
+def open_llm(s: ApSettings) -> FoundryChatClient:
+    return FoundryChatClient(
+        Settings(
+            azure_endpoint=s.azure_endpoint,
+            deployment=s.deployment,
+            structured_max_output_tokens=NOTE_MAX_TOKENS,
+        )
+    )

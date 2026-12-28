@@ -28,6 +28,8 @@ MODEL_ID = "prebuilt-invoice"
 # Without it, 05/12/2026 is read as 12 May (US order) at 98% confidence: 5 of 100 invoices
 # in the first eval run, 21 Dec. Every Meridian supplier is British.
 LOCALE = "en-GB"
+# The service charges per page. Without a cap, one 2,000-page upload would cost about £15.
+PAGES = "1-5"
 PO_PATTERN = re.compile(r"\bPO-\d{6}\b")
 PENNY = Decimal("0.01")
 
@@ -150,7 +152,7 @@ def from_result(result: AnalyzeResult) -> ExtractedInvoice:
 async def analyse(client: DocumentIntelligenceClient, pdf: bytes) -> AnalyzeResult:
     with telemetry.step("read invoice") as span:
         poller = await client.begin_analyze_document(
-            MODEL_ID, AnalyzeDocumentRequest(bytes_source=pdf), locale=LOCALE
+            MODEL_ID, AnalyzeDocumentRequest(bytes_source=pdf), locale=LOCALE, pages=PAGES
         )
         result: AnalyzeResult = await poller.result()
         span.set_attribute("meridian.pages", len(result.pages))

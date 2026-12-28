@@ -14,9 +14,10 @@ import pytest
 from data.ap.erp_view import in_memory_erp
 from data.ap.generate import generate_ap
 from evals.run_ap_matching import run_all
-from services.ap.app import create_app
+from services.ap.app import MAX_BYTES, Parts, create_app
 from services.ap.extract import ExtractedInvoice
 from services.ap.note import NoteResult, build_facts, template_note
+from services.ap.pipeline import Models
 from services.ap.queue import MAX_DELIVERIES, decode, encode, send_waiting
 from services.ap.store import Conn, PgErp, rows
 from services.ap.worker import one_pass
@@ -31,6 +32,7 @@ from services.ap.workflow import (
     waiting_for,
 )
 from services.knowledge.auth import AuthError, User
+from services.knowledge.llm import ModelUnavailableError
 from tests.integration.conftest import ANCHOR, Opener, run
 
 DATA = generate_ap(ANCHOR)
@@ -431,6 +433,138 @@ def test_the_api_takes_the_person_from_the_token_only(opened: Opener) -> None:
             assert (await api.post(url, headers=me("oid-leeds"))).status_code == 403  # done already
             bad = await api.post(f"/approvals/{i}/reject", json={}, headers=me("oid-leeds"))
             assert bad.status_code == 422
+
+    run(go())
+
+
+class NoModel:
+    """The model is down: checks still work, and notes fall back to the template."""
+
+    async def complete(self, system: str, user: str, deployment: str | None = None) -> Any:
+        raise ModelUnavailableError("down")
+
+    async def parse(self, system: str, user: str, schema: Any, deployment: Any = None) -> Any:
+        raise ModelUnavailableError("down")
+
+
+MODELS = Models(NoModel(), "none")
+PDF = b"%PDF-1.7 pretend"
+
+
+def reads(truth: dict[str, Any], calls: list[bytes]) -> Any:
+    async def read(pdf: bytes) -> ExtractedInvoice:
+        calls.append(pdf)
+        return as_read(truth)
+
+    return read
+
+
+async def ask(opened: Opener, parts: Parts | None, work: Any, **kw: Any) -> None:
+    transport = httpx.ASGITransport(create_app(FakeSignIn(), opened, parts, **kw))
+    head = {"Authorization": "Bearer oid-leeds"}
+    async with httpx.AsyncClient(transport=transport, base_url="http://ap", headers=head) as api:
+        await work(api)
+
+
+def test_an_uploaded_invoice_is_read_once_checked_and_sent_for_payment(opened: Opener) -> None:
+    queue, calls = FakeQueue(), list[bytes]()
+
+    async def work(api: httpx.AsyncClient) -> None:
+        first = (await api.post("/invoices", content=PDF)).json()
+        assert first["status"] == "ready_to_post"
+        assert [m for m, _ in queue.waiting] == [encode(first["invoice_id"])]
+        again = (await api.post("/invoices", content=PDF)).json()
+        assert again["invoice_id"] == first["invoice_id"]
+        assert len(calls) == 1 and len(queue.waiting) == 1  # not read, or paid for, twice
+        async with opened() as conn:
+            assert (await one_pass(conn, queue, ANCHOR))["posted"] == 1
+        got = (await api.get(f"/invoices/{first['invoice_id']}")).json()
+        assert got["status"] == "posted" and got["extracted"]["invoice_number"]
+        assert {e["who"] for e in got["events"]} == {"system"}
+        assert [i["invoice_id"] for i in (await api.get("/invoices?status=posted")).json()] == [
+            first["invoice_id"]
+        ]
+        assert (await api.get("/invoices?status=on_hold")).json() == []
+        assert (await api.get("/invoices/INV-NONE")).status_code == 404
+
+    run(ask(opened, Parts(reads(pick(None, False), calls), MODELS, queue), work))
+
+
+def test_an_invoice_with_a_problem_gets_a_note_even_when_the_model_is_down(opened: Opener) -> None:
+    truth = pick(None, False)
+    wrong = truth | {"net": str(D(truth["net"]) + 100)}  # no longer adds up
+
+    async def work(api: httpx.AsyncClient) -> None:
+        got = (await api.post("/invoices", content=PDF)).json()
+        assert got["status"] == "exception" and got["note"]["what_to_do"]
+        assert not got["can_decide"]
+
+    run(ask(opened, Parts(reads(wrong, []), MODELS, FakeQueue()), work))
+
+
+def test_uploads_are_refused_before_they_cost_anything(opened: Opener) -> None:
+    calls: list[bytes] = []
+
+    async def work(api: httpx.AsyncClient) -> None:
+        assert (await api.post("/invoices", content=b"hello")).status_code == 415
+        assert (await api.post("/invoices", content=b"%PDF-" + b"x" * MAX_BYTES)).status_code == 413
+        nobody = {"Authorization": "Bearer forged"}
+        assert (await api.post("/invoices", content=PDF, headers=nobody)).status_code == 401
+        assert (await api.get("/invoices", headers=nobody)).status_code == 401
+        assert calls == []
+        assert (await api.post("/invoices", content=PDF)).status_code == 200
+        assert (await api.post("/invoices", content=PDF + b"2")).status_code == 429
+        assert len(calls) == 1
+
+    parts = Parts(reads(pick(None, False), calls), MODELS, FakeQueue())
+    run(ask(opened, parts, work, uploads_per_hour=1))
+
+
+def test_an_approval_survives_a_queue_that_is_down(opened: Opener) -> None:
+    class Down(FakeQueue):
+        async def send(self, invoice_ids: Sequence[str]) -> None:
+            raise ConnectionError
+
+    async def work(api: httpx.AsyncClient) -> None:
+        async with opened() as conn:
+            i = await take_in(conn, LARGE)
+        got = (await api.get(f"/invoices/{i}")).json()
+        assert got["can_decide"]
+        assert (await api.post(f"/approvals/{i}/approve")).status_code == 200
+        async with opened() as conn:
+            assert (await one_pass(conn, FakeQueue(), ANCHOR))["posted"] == 1  # from the outbox
+
+    run(ask(opened, Parts(reads(LARGE, []), MODELS, Down()), work))
+
+
+def test_a_held_invoice_is_checked_again_by_the_worker(opened: Opener, clean: str) -> None:
+    truth = pick("not_received", False)
+    pos = [x["true_po_id"] for x in truth["lines"]]
+
+    async def go() -> None:
+        async with opened() as conn:
+            i = await take_in(conn, truth)
+            assert await status(conn, i) == "on_hold"
+            assert "released" not in await one_pass(conn, FakeQueue(), ANCHOR, MODELS)
+            assert await status(conn, i) == "on_hold"
+            with psycopg.connect(clean) as admin:  # the delivery is booked in
+                old = admin.execute(
+                    "SELECT po_id, received_qty FROM erp.purchase_orders WHERE po_id = ANY(%s)",
+                    (pos,),
+                ).fetchall()
+                admin.execute(
+                    "UPDATE erp.purchase_orders SET received_qty = qty WHERE po_id = ANY(%s)",
+                    (pos,),
+                )
+            try:
+                done = await one_pass(conn, FakeQueue(), ANCHOR, MODELS)
+            finally:
+                with psycopg.connect(clean) as admin:
+                    admin.cursor().executemany(
+                        "UPDATE erp.purchase_orders SET received_qty = %s WHERE po_id = %s",
+                        [(q, p) for p, q in old],
+                    )
+            assert done["released"] == 1 and done["posted"] == 1
 
     run(go())
 

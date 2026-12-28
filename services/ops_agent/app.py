@@ -10,7 +10,6 @@ them /ask answers 503: there is no mode without sign-in.
 import asyncio
 import logging
 import time
-from collections import defaultdict, deque
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import Annotated, Any
@@ -35,6 +34,7 @@ from services.knowledge.auth import (
     bearer_token,
 )
 from services.knowledge.obo import OboTokens, TokenExchangeError, TokenProvider
+from services.limits import HourlyLimit
 from services.ops_agent.agent import OpsAnswer, ask, build_agent
 from services.ops_agent.settings import OpsSettings
 
@@ -63,27 +63,6 @@ class AskOut(BaseModel):
     output_tokens: int | None
     cost_usd: float | None
     latency_ms: int
-
-
-class QuestionLimit:
-    """At most `per_hour` questions per person, so one account can't use up everyone's quota.
-
-    Held in memory: right only while the app runs as one copy (max_replicas = 1). With more
-    copies, count in a shared store or at an API gateway.
-    """
-
-    def __init__(self, per_hour: int, clock: Callable[[], float] = time.monotonic) -> None:
-        self._per_hour, self._clock = per_hour, clock
-        self._asked: defaultdict[str, deque[float]] = defaultdict(deque)
-
-    def allow(self, oid: str) -> bool:
-        now, asked = self._clock(), self._asked[oid]
-        while asked and now - asked[0] >= 3600:
-            asked.popleft()
-        if len(asked) >= self._per_hour:
-            return False
-        asked.append(now)
-        return True
 
 
 def answer_with_agent(settings: OpsSettings, credential: DefaultAzureCredential) -> AnswerFn:
@@ -117,7 +96,7 @@ def create_app(
         logging.getLogger("azure").setLevel(logging.WARNING)  # a line per token is only noise
         cfg = settings or OpsSettings()
         app.state.settings = cfg
-        app.state.limit = QuestionLimit(cfg.questions_per_hour)
+        app.state.limit = HourlyLimit(cfg.questions_per_hour)
         app.state.authenticator, app.state.erp_tokens = authenticator, erp_tokens
         if authenticator is None and cfg.auth_tenant_id and cfg.auth_client_id:
             app.state.authenticator = EntraTokenValidator(
