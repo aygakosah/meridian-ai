@@ -21,7 +21,23 @@ npm run dev      # http://127.0.0.1:5173
 npm test
 ```
 
-To get invoices to add, run `uv run python -m data.ap.generate --anchor <date the ERP data was loaded>`. The PDFs are written to `data/ap/out/`.
+## Give a demo
+
+Run this on the day, from the repo folder. It deletes every invoice, plan and note in dev, dates the data today, refills the screens through the live services, and checks the result. It takes about two minutes.
+
+```bash
+uv run python -m data.demo.reset --yes
+```
+
+Then, in about ten minutes:
+
+1. **Today:** this is all a person has to look at.
+2. **Late deliveries, Copper pipe 15mm 3m:** enter a date two weeks away. Read who gets the spare stock. Change a message to a wrong date and approve: it is refused, with the reason. Put the date right and approve.
+3. **Invoices:** add the four PDFs from `data/demo/out/` in order. One is posted without anyone touching it, one needs your approval, one is priced above the order, and one is an invoice already sent under a different number.
+4. **Ask about orders:** "Which Leeds orders might be late this week, and why?" Show what was looked up.
+5. **Ask about policy:** "How soon must a customer report damaged goods?" Show the source.
+
+An upload limit of 20 an hour for each person allows about two resets and demos in an hour.
 
 ## Decisions
 

@@ -10,6 +10,7 @@ All notable changes, one entry per weekly tag. Format: [Keep a Changelog](https:
 - **Late deliveries as a service** (`services/disruption/app.py`): plans built from the ERP, approved by a person, with customer notes in Postgres. Spare stock added to the synthetic ERP.
 - CI imports every service inside the image it builds, so a package missing from the image fails the pull request.
 - **Web page** (`web/`): one React page over the four services, with Entra sign-in. It lists what needs a person today, takes invoice PDFs, plans late deliveries, and answers questions about orders and policy with what was looked up. Live in dev since 28 December.
+- **Demo reset** (`data/demo/reset.py`): one command gives a clean demo dated today, and checks invoices from upload to posting on the way.
 ### Fixed
 - An ERP outage is no longer reported as "order not found". An agent that corrects a failed query keeps its answer.
 - "Last month" can be answered on any day of the month: the ERP tools go back 62 days, not 56, and the generated data starts 70 days back (prompts `ops-agent.system` v3, `erp-tools` v2, `erp-sql.tool` v2).
