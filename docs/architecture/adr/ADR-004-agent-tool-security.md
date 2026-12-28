@@ -65,7 +65,7 @@ B, B, B. The controls, from the outside in, with **where each is enforced**:
 - **Text-to-SQL can still be *wrong* without being unsafe:** for example it includes cancelled orders when it shouldn't. The eval measures correctness separately.
 - **The agent reports data; it can misread it.** On 16 Dec it said 10 at-risk orders when the tool returned 9. Fix: tools return computed totals (`count`), and the eval checks figures.
 - **Tool results go into the model's context.** Text inside ERP data (customer names, product descriptions) could carry an injection. The prompt says tool results are data, and the worst case is a misleading answer, because there are no write tools. A planted-injection test is backlog for Week 7.
-- **The deployed agent doesn't exist yet:** today it runs from a laptop as the user. Deploying it needs on-behalf-of to the MCP server (backlog).
+- **Deployed on 28 December**, with on-behalf-of to the MCP server. Users need access to both apps.
 
 ## Compliance with the drivers
 1 fails safe: layers 7–9 hold without layers 1–6 (tested). 2 least privilege: four identities, each scoped. 3 auditable: layer 10. 4 cheap: £0 new spend. 5 useful: see the eval results in week6-agents.md.

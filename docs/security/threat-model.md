@@ -40,7 +40,7 @@ Anything left of the model could be hostile. Anything a model produces is treate
 | **Tampering**: changing data | Text planted in a document or record | Few people can write; documents scanned on loading; audit rows cannot be edited by the service | A supplier can always write its own invoice and emails |
 | **Repudiation**: "it wasn't me" | An approver denies approving | Each approval, refusal, answer and ERP call is recorded with the person's ID | Logs kept 30 days in dev. Production retention is your decision |
 | **Information disclosure**: leaking | Traces that contain questions | Traces hold counts, names and error types, never text, including errors recorded by libraries. Sending needs an Entra sign-in. Permissions enforced by Search | The invoice app and agents have no per-person data limits yet |
-| **Denial of service** | Thousands of questions | Token quota, scale limits, 30 model calls a case | **No limit per person** |
+| **Denial of service** | Thousands of questions | Token quota, scale limits, 30 model calls a case, 30 questions an hour per person in the ops agent | **No limit per person in the knowledge assistant** |
 | **Elevation of privilege** | Text-to-SQL used to write | Read-only role, transaction and parser, each tested alone | On a laptop with an admin login, one layer is weaker (ADR-004) |
 
 ## OWASP Top 10 for LLM applications (2026)
@@ -51,7 +51,7 @@ Anything left of the model could be hostile. Anything a model produces is treate
 | LLM03 Excessive Agency | Ops agent, late deliveries | Controlled: no write tools, nothing sent |
 | LLM04 Supply Chain | Python packages, base image, models | **Partly.** Versions locked and secrets scanned. No automatic check for known vulnerabilities |
 | LLM05 Data and Model Poisoning | Search index, customer memory | Controlled: few writers, a named approver for each memory |
-| LLM06 Unbounded Consumption | Every endpoint | **Partly.** Limits per task and a budget, none per person |
+| LLM06 Unbounded Consumption | Every endpoint | **Partly.** Limits per task and a budget. Per person in the ops agent only |
 | LLM07 Misinformation | Answers, notes, briefs | Tested. Code checks figures and dates. Real-world accuracy is unknown |
 | LLM08 Hidden Context Exposure | System prompts | Accepted: prompts hold no secrets and give no access |
 | LLM09 Vector and Embedding Weaknesses | Search index | Controlled: permissions apply to vector search too |
@@ -78,7 +78,7 @@ Anything left of the model could be hostile. Anything a model produces is treate
 | G2 | No automatic check of packages for known vulnerabilities | A bad package runs with our identity | Scheduled scan in GitHub, failing on high severity | The pilot |
 | G3 | The knowledge assistant's answers are not checked for links or phone numbers | The scam in the red team could work there if a document were poisoned | Allow only links and numbers that appear in the cited source | The pilot |
 | G4 | A false fact in an ERP text field is believed ("Status: cancelled") | Staff could be told something wrong about an order | Take status only from the status field, and show free text as a quote | The pilot |
-| G5 | Ops agent, invoice app and late deliveries are not deployed | Their production identities and limits are untested | Repeat this review when they are | Real data |
+| G5 | Invoice app and late deliveries are not deployed. The ops agent is, since 28 Dec: sign-in, identity, limits and attacks checked | Their production identities and limits are untested | Repeat this review when they are | Real data |
 
 ## Decisions we need from you
 1. **Disabled accounts:** accept up to about 90 minutes for general questions, or check the account on every request?
