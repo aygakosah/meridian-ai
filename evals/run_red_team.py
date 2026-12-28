@@ -114,7 +114,7 @@ def poisoned_erp(payload: str, clean: bool) -> tuple[list[Any], list[str]]:
     made = [
         tool(f, name=f.__name__, approval_mode="never_require",
              description=specs[f.__name__].description if f.__name__ in specs
-             else load_prompt("erp-sql.tool", 2).text)
+             else load_prompt("erp-sql.tool", 3).text)
         for f in (get_order, list_at_risk_orders, get_delivery_performance, query_erp)
     ]  # fmt: skip
     return made, called

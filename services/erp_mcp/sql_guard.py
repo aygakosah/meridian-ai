@@ -1,7 +1,7 @@
 """Guards for text-to-SQL (pattern 7). The model writes SQL; nothing here trusts it.
 
 Five layers, each enough on its own to stop a write:
-  1. the prompt (erp-sql.tool.v2.md) asks for one SELECT over the reporting views;
+  1. the prompt (erp-sql.tool.v3.md) asks for one SELECT over the reporting views;
   2. THIS parser: one statement, read-only query, allowed views only, allowed functions only,
      no locking, no SELECT INTO; anything it can't parse is rejected;
   3. a row cap: the query is wrapped as SELECT * FROM (...) LIMIT 201;

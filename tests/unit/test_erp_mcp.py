@@ -63,7 +63,7 @@ def test_listed_tools_use_reviewed_descriptions_and_are_read_only() -> None:
 
     tools = asyncio.run(go()).tools
     assert {t.name for t in tools} == set(specs) | {"query_erp"}
-    sql_tool = load_prompt("erp-sql.tool", 2).text
+    sql_tool = load_prompt("erp-sql.tool", 3).text
     for tool in tools:
         want = sql_tool if tool.name == "query_erp" else specs[tool.name].description
         assert tool.description == want
@@ -230,7 +230,7 @@ def test_every_prompt_states_the_same_history_as_the_code() -> None:
     cfg = OpsSettings()
     texts = {
         "agent": load_prompt(cfg.prompt_id, cfg.prompt_version).text,
-        "sql tool": load_prompt("erp-sql.tool", 2).text,
+        "sql tool": load_prompt("erp-sql.tool", 3).text,
         "performance tool": load_specs("erp-tools.v2")["get_delivery_performance"].description,
         "start_date": load_specs("erp-tools.v2")["get_delivery_performance"].params["start_date"],
     }
