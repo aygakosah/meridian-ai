@@ -41,6 +41,10 @@ resource "azurerm_container_app" "knowledge" {
       memory = "0.5Gi"
 
       env {
+        name  = "WEB_ORIGINS" # the only page that may call this from a browser (web.tf)
+        value = local.web_origin
+      }
+      env {
         name  = "KA_AZURE_ENDPOINT"
         value = "https://${azurerm_cognitive_account.foundry.custom_subdomain_name}.cognitiveservices.azure.com"
       }

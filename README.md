@@ -11,7 +11,7 @@ All data is synthetic. The company and its people (Priya, Tom, Helen, Ruth and A
 | **Knowledge assistant** | Answers staff questions from company documents, with citations. Search returns only what the person's security groups allow | Deployed to Azure (dev) |
 | **Operations agent** | Answers questions about orders through an MCP server. It can also write its own SQL, which is checked first and runs read-only | Deployed to Azure (dev), using each person's own ERP access |
 | **Supplier invoices** | Reads PDFs, matches them to purchase orders, asks a person about problems, and needs approval above £5,000 | Live in dev |
-| **Late deliveries** | Plans what to do with each affected order and drafts customer messages | Runs locally |
+| **Late deliveries** | Plans what to do with each affected order and drafts customer messages | Live in dev |
 
 ## How it fits together
 
@@ -50,7 +50,8 @@ These are small, synthetic tests, not production results. Each linked document b
 ## Known gaps
 
 - "Status: cancelled" typed into an ERP text field still misleads the operations agent.
-- Only the operations agent has a limit per person. There is no automatic package scan and no alerting yet.
+- The knowledge assistant has no limit per person. Python packages are not scanned automatically, and there is no alerting yet.
+- An invoice with a problem can be read but not cleared in the system: who may override a failed check has not been decided.
 - Only the dev environment exists. The agent and invoice evals run by hand, not in CI.
 
 The full list is in the [threat model](docs/security/threat-model.md#open-gaps).
@@ -73,6 +74,7 @@ uv run ruff check . && uv run mypy .
 | `agents/prompts/` | Every prompt, as a versioned file |
 | `evals/` | Test sets, graders, the CI gate and the red team |
 | `data/` | Seeded generators for documents, orders and invoices |
+| `web/` | The React page over all four services: [how it works](web/README.md) |
 | `infra/` | Terraform |
 | `docs/` | Decisions, results, security and stakeholder documents |
 

@@ -29,7 +29,7 @@ from services.disruption.teams import limits, run_team
 from services.knowledge.auth import Authenticator, EntraTokenValidator, User
 from services.limits import HourlyLimit
 from services.pg import Conn, connect_as
-from services.web import sign_in
+from services.web import allow_web, sign_in
 
 logger = logging.getLogger("late.app")
 MODEL_SCOPE = "https://cognitiveservices.azure.com/.default"
@@ -200,6 +200,7 @@ def create_app(
     app = FastAPI(title="Meridian late deliveries", lifespan=lifespan)
     app.state.authenticator, app.state.open_conn = authenticator, open_conn
     app.state.write, app.state.limit = write, HourlyLimit(plans_per_hour)
+    allow_web(app)
     if telemetry.setup("late-deliveries"):
         FastAPIInstrumentor.instrument_app(app, excluded_urls="health")
 

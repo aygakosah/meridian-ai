@@ -59,6 +59,28 @@ jobs:
           AP_TEST_DB: postgresql://postgres:test@localhost:5432/postgres
         run: uv run pytest -q
 
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install dependencies (exactly as locked, no install scripts)
+        run: npm ci --ignore-scripts
+      - name: Known vulnerabilities in what ships
+        run: npm audit --omit=dev --audit-level=high
+      - name: Unit tests
+        run: npm test
+      - name: Type check and build
+        run: npm run build
+
   terraform:
     runs-on: ubuntu-latest
     timeout-minutes: 10

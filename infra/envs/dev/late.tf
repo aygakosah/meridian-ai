@@ -17,6 +17,7 @@ locals {
     LATE_AUTH_TENANT_ID = local.tenant_id
     LATE_AUTH_CLIENT_ID = azuread_application.late.client_id
     AZURE_CLIENT_ID     = azurerm_user_assigned_identity.late.client_id
+    WEB_ORIGINS         = local.web_origin # the only page that may call this from a browser (web.tf)
     # Not a secret: the resource only accepts Entra identities.
     APPLICATIONINSIGHTS_CONNECTION_STRING = azurerm_application_insights.dev.connection_string
   }
