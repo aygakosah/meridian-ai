@@ -31,7 +31,10 @@ from services.knowledge.prompts import load_prompt
 audit = logging.getLogger("erp_mcp.audit")
 log = logging.getLogger("erp_mcp")
 
-HISTORY_DAYS = 56  # how far back the ERP data goes
+# How far back the tools answer. "Last month" can start 61 days ago (asked on the 31st, after a
+# 31-day month), so less than that breaks it at month end. The tool and agent prompts say this
+# number too: tests/unit/test_erp_mcp.py keeps them the same.
+HISTORY_DAYS = 62
 READ_ONLY = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True)
 
 
@@ -83,7 +86,8 @@ def check_period(start: date, end: date, today: date) -> None:
         raise ToolError("start_date must be on or before end_date.")
     if start < earliest:
         raise ToolError(
-            f"start_date must be on or after {earliest.isoformat()} (data covers 56 days)."
+            f"start_date must be on or after {earliest.isoformat()} "
+            f"(data covers {HISTORY_DAYS} days)."
         )
     if end > today:
         raise ToolError(f"end_date must be on or before today, {today.isoformat()}.")
@@ -91,8 +95,8 @@ def check_period(start: date, end: date, today: date) -> None:
 
 def build_server(
     db: Db,
-    tools_prompt: str = "erp-tools.v1",
-    sql_prompt_version: int = 1,
+    tools_prompt: str = "erp-tools.v2",
+    sql_prompt_version: int = 2,
     auth: AuthSettings | None = None,
     verifier: TokenVerifier | None = None,
     today: Callable[[], date] = date.today,

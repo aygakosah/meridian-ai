@@ -5,7 +5,7 @@ import asyncio
 import json
 import logging
 from collections.abc import Sequence
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -13,10 +13,11 @@ import pytest
 from mcp import Client
 
 from services.erp_mcp.db import Statement
-from services.erp_mcp.server import EntraMcpVerifier, build_server, check_period
+from services.erp_mcp.server import HISTORY_DAYS, EntraMcpVerifier, build_server, check_period
 from services.erp_mcp.tool_specs import load_specs, require
 from services.knowledge.auth import AuthError, User
 from services.knowledge.prompts import load_prompt
+from services.ops_agent.settings import OpsSettings
 
 TODAY = date(2026, 12, 14)
 
@@ -48,13 +49,13 @@ def text(result: Any) -> str:
 
 # ---- the prompt file is the single source of tool descriptions ---------------------------------
 def test_specs_load_from_prompt_file() -> None:
-    specs = load_specs("erp-tools.v1")
+    specs = load_specs("erp-tools.v2")
     assert set(specs) == {"get_order", "list_at_risk_orders", "get_delivery_performance"}
     assert "SO-" in specs["get_order"].params["order_id"]
 
 
 def test_listed_tools_use_reviewed_descriptions_and_are_read_only() -> None:
-    specs = load_specs("erp-tools.v1")
+    specs = load_specs("erp-tools.v2")
 
     async def go() -> Any:
         async with Client(build_server(FakeDb())) as c:
@@ -62,7 +63,7 @@ def test_listed_tools_use_reviewed_descriptions_and_are_read_only() -> None:
 
     tools = asyncio.run(go()).tools
     assert {t.name for t in tools} == set(specs) | {"query_erp"}
-    sql_tool = load_prompt("erp-sql.tool", 1).text
+    sql_tool = load_prompt("erp-sql.tool", 2).text
     for tool in tools:
         want = sql_tool if tool.name == "query_erp" else specs[tool.name].description
         assert tool.description == want
@@ -104,7 +105,7 @@ def test_group_by_outside_allowed_values_rejected() -> None:
     ("start", "end", "msg"),
     [
         (date(2026, 12, 10), date(2026, 12, 1), "on or before end_date"),
-        (date(2026, 10, 1), date(2026, 12, 1), "on or after 2026-10-19"),
+        (date(2026, 10, 12), date(2026, 12, 1), "on or after 2026-10-13"),
         (date(2026, 12, 1), date(2026, 12, 20), "on or before today"),
     ],
 )
@@ -117,7 +118,7 @@ def test_period_rejection_does_not_query() -> None:
     db = FakeDb()
     args = {"group_by": "site", "start_date": "2026-01-01", "end_date": "2026-12-14"}
     result = call(db, "get_delivery_performance", args)
-    assert result.is_error and "2026-10-19" in text(result)
+    assert result.is_error and "2026-10-13" in text(result)
     assert db.calls == []
 
 
@@ -215,3 +216,23 @@ def test_at_risk_returns_count() -> None:
     rows = [{"order_id": f"SO-{100000 + i}"} for i in range(9)]
     result = call(FakeDb([rows]), "list_at_risk_orders", {})
     assert result.structured_content["count"] == 9
+
+
+def test_last_month_can_be_asked_on_any_day() -> None:
+    day = date(2026, 1, 1)
+    while day < date(2030, 1, 1):  # four years, so a leap year too
+        end = day.replace(day=1) - timedelta(days=1)
+        check_period(end.replace(day=1), end, day)
+        day += timedelta(days=1)
+
+
+def test_every_prompt_states_the_same_history_as_the_code() -> None:
+    cfg = OpsSettings()
+    texts = {
+        "agent": load_prompt(cfg.prompt_id, cfg.prompt_version).text,
+        "sql tool": load_prompt("erp-sql.tool", 2).text,
+        "performance tool": load_specs("erp-tools.v2")["get_delivery_performance"].description,
+        "start_date": load_specs("erp-tools.v2")["get_delivery_performance"].params["start_date"],
+    }
+    for name, text in texts.items():
+        assert f"{HISTORY_DAYS} days" in text and "56 days" not in text, name

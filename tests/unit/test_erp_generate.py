@@ -1,6 +1,8 @@
-from datetime import date
+from collections import Counter
+from datetime import date, timedelta
 
 from data.erp.generate import generate
+from services.erp_mcp.server import HISTORY_DAYS
 
 ANCHOR = date(2026, 12, 14)
 
@@ -28,3 +30,10 @@ def test_lines_waiting_on_stock_point_at_a_real_po() -> None:
     e = generate(ANCHOR)
     pos = {p[0] for p in e.purchase_orders}
     assert all(ln[4] in pos for ln in e.order_lines if ln[4])
+
+
+def test_every_working_day_the_tools_answer_for_has_a_full_days_orders() -> None:
+    due = Counter(o[4] for o in generate(ANCHOR).orders)
+    days = [ANCHOR - timedelta(days=n) for n in range(HISTORY_DAYS + 1)]
+    thin = {str(d): due[d] for d in days if d.weekday() < 5 and due[d] < 90}
+    assert not thin

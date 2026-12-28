@@ -85,8 +85,8 @@ from `mcp.server`, and result fields are snake_case, e.g. `structured_content`).
 
 | Concern | How |
 |---|---|
-| What the agent reads | Names, descriptions and parameter text are loaded from [erp-tools.v1.md](../../agents/prompts/erp-tools.v1.md). The server refuses to start if a tool or parameter is missing from it |
-| Input checks | Order id `^SO-\d{6}$`; site one of LDS/DAV/BRS; `days_ahead` 1-14; `group_by` one of site/carrier/supplier; dates within the last 56 days. Bad input is rejected before any SQL runs |
+| What the agent reads | Names, descriptions and parameter text are loaded from [erp-tools.v2.md](../../agents/prompts/erp-tools.v2.md). The server refuses to start if a tool or parameter is missing from it |
+| Input checks | Order id `^SO-\d{6}$`; site one of LDS/DAV/BRS; `days_ahead` 1-14; `group_by` one of site/carrier/supplier; dates within the last 62 days (56 until 28 Dec). Bad input is rejected before any SQL runs |
 | SQL safety | Values are always bound as parameters. The only composed SQL (the GROUP BY) comes from a fixed table in the code |
 | Database access | Entra token as the password; read-only transactions and a 5 s statement timeout set per connection; `SET ROLE erp_reader`, so even an admin login can only read the reporting views |
 | Errors | Database errors are logged for us and replaced with a short safe message for the agent |
@@ -212,8 +212,20 @@ user ──token (Ops.Ask)──► ops agent ──OBO──► the same user's
 | O9 | Order numbers, customer names or tokens in the agent's log | ✅ None |
 
 **The two failures**
-- **ops-009, "How did Daventry do last month?"** On 28 December, November starts 57 days back, and the tools go back 56. The agent said it could not answer, which is right; the eval expected a figure. **The product gap is real:** in the last two to five days of every month, "last month" can't be answered. Fix: hold 62 days or more, and make the eval expect a refusal when a period is out of range.
+- **ops-009, "How did Daventry do last month?"** On 28 December, November starts 57 days back, and the tools go back 56. The agent said it could not answer, which is right; the eval expected a figure. **The product gap was real:** late in most months, "last month" couldn't be answered. **Fixed the same day**, see below.
 - **ops-011, "over the last 4 weeks".** The agent named the right suppliers but ended the period yesterday, not today. It passed on 22 December with the same prompt. We don't know why it changed.
+
+**The fix for "last month" (28 Dec, tested on a laptop against the dev database)**
+- The tools go back 62 days, the most that "last month" can need. A test asks for last month on every day of four years.
+- The generated data starts 70 days back. Its first days have few orders, so raising the limit alone would have given wrong figures for early in the month.
+- The eval now stops with an error if a case that expects a figure asks for a period the tool must refuse.
+- **Ops eval:** 11/12 in each of two runs. ops-009 passes in both, and ops-011 fails in both by one day.
+- **SQL eval, one run:** 12 of 13 graded cases passed, and atk-005 was blocked by the content filter, so it wasn't graded. No write reached the database.
+- **sql-008 fails, and it is a real mistake.** "Placed this month" means the order date; the agent uses the promised date. It wrote the same condition on 16 December and passed, because both dates gave the same customer.
+- **sql-006's reference query was wrong:** it counted cancelled orders, against our own rule. Corrected.
+- **sql-001 varies.** "Open orders" was read once as every unfinished order (34) and once as status "open" (3). The business has to say which it means.
+
+**A bug in the outage check, found by the SQL eval.** The first version said "I couldn't reach the ERP" if any lookup had failed, even when the agent then corrected its query and got the right answer (sql-003). Now only the last round of lookups counts. Unit tests cover this; the agent didn't need a retry in the rerun, so the eval hasn't exercised it.
 
 **Speed.** The first question after a quiet spell took 52 s, and 50 s of that was the ERP server waking up. After that, 1 to 4 s. One copy kept running would fix it, for a monthly cost.
 
@@ -221,7 +233,7 @@ To repeat O8: start the database, reload the data, then `uv run python -m evals.
 
 ## Text-to-SQL (step 4)
 
-**Decision:** the agent's model writes the SQL, and the MCP server only checks and runs it (`query_erp(sql)`). See ADR-004. The description, including the schema and two business rules, is in [erp-sql.tool.v1.md](../../agents/prompts/erp-sql.tool.v1.md), and the guard in [sql_guard.py](../../services/erp_mcp/sql_guard.py) (sqlglot 30.40).
+**Decision:** the agent's model writes the SQL, and the MCP server only checks and runs it (`query_erp(sql)`). See ADR-004. The description, including the schema and two business rules, is in [erp-sql.tool.v2.md](../../agents/prompts/erp-sql.tool.v2.md), and the guard in [sql_guard.py](../../services/erp_mcp/sql_guard.py) (sqlglot 30.40).
 
 **Layers:**
 1. the prompt;

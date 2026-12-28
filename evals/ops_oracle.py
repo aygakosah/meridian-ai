@@ -15,6 +15,7 @@ from typing import Any
 
 from services.erp_mcp import queries
 from services.erp_mcp.db import Db
+from services.erp_mcp.server import check_period
 
 MAX_IDS = 6  # an answer of <= 8 lines can't list more; above this we expect the count instead
 
@@ -79,6 +80,9 @@ async def expected_for(case: dict[str, Any], db: Db, today: date) -> Expected:
         if not ids:
             return Expected(empty=True)
         return Expected(figures=ids if len(ids) <= MAX_IDS else [str(len(ids))])
+    # A period the tool refuses has no right figure: stop here, because the case is broken, not the
+    # agent (28 Dec: "last month" began 57 days back, the tool stopped at 56).
+    check_period(date.fromisoformat(a["start_date"]), date.fromisoformat(a["end_date"]), today)
     perf = await queries.get_delivery_performance(
         db,
         a.get("group_by", "site"),

@@ -66,7 +66,7 @@ def test_user_token_fetched_per_request_and_sent_as_bearer() -> None:
 
 def test_prompt_version_loaded() -> None:
     _, _, prompt = _build()
-    assert (prompt.id, prompt.version) == ("ops-agent.system", 2)
+    assert (prompt.id, prompt.version) == ("ops-agent.system", 3)
 
 
 def test_tool_calls_extracted_from_response() -> None:
@@ -77,37 +77,48 @@ def test_tool_calls_extracted_from_response() -> None:
     assert only.name == "get_order" and only.arguments == {"order_id": "SO-1"}
 
 
-class OneResult:
-    """An agent whose one lookup ended with `exception`, and whose model guessed anyway."""
+class Lookups:
+    """An agent whose lookups ended as given, one inner list per round. The model guessed anyway."""
 
-    def __init__(self, exception: str | None) -> None:
-        self.exception = exception
+    def __init__(self, *rounds: list[str | None]) -> None:
+        self.rounds = rounds
 
     async def run(self, question: str) -> Any:
-        call = SimpleNamespace(type="function_call", name="get_order", arguments={})
-        result = SimpleNamespace(type="function_result", exception=self.exception)
-        return SimpleNamespace(
-            messages=[SimpleNamespace(contents=[call]), SimpleNamespace(contents=[result])],
-            text="I couldn't find that order. Please check the number.",
-        )
+        messages = []
+        for errors in self.rounds:
+            call = SimpleNamespace(type="function_call", name="get_order", arguments={})
+            messages.append(SimpleNamespace(contents=[call for _ in errors]))
+            results = [SimpleNamespace(type="function_result", exception=e) for e in errors]
+            messages.append(SimpleNamespace(contents=results))
+        messages.append(SimpleNamespace(contents=[SimpleNamespace(type="text")]))
+        return SimpleNamespace(messages=messages, text="I couldn't find that order.")
+
+
+def outcome(*rounds: list[str | None]) -> str:
+    agent: Any = Lookups(*rounds)
+    answer = asyncio.run(ask(agent, Prompt(id="x", version=1, model="m", text=""), "q"))
+    assert (answer.text == ERP_DOWN) == (answer.outcome == "erp_unavailable")
+    return answer.outcome
 
 
 @pytest.mark.parametrize(
-    "exception",
+    "error",
     [
         ERP_UNAVAILABLE,
         "Failed to call tool 'get_order' after retries.",
         "Request 'tools/call' timed out",
     ],
 )
-def test_an_outage_is_never_reported_as_not_found(exception: str) -> None:
-    agent: Any = OneResult(exception)
-    answer = asyncio.run(ask(agent, Prompt(id="x", version=1, model="m", text=""), "q"))
-    assert (answer.text, answer.outcome) == (ERP_DOWN, "erp_unavailable")
+def test_an_outage_is_never_reported_as_not_found(error: str) -> None:
+    assert outcome([error]) == "erp_unavailable"
+    assert outcome([None], [error]) == "erp_unavailable"  # the last thing it tried broke
+    assert outcome([error, None]) == "erp_unavailable"  # two orders asked for, one lookup broke
 
 
-@pytest.mark.parametrize("exception", [None, "end_date must be on or before today."])
-def test_a_refused_or_normal_lookup_keeps_the_models_answer(exception: str | None) -> None:
-    agent: Any = OneResult(exception)
-    answer = asyncio.run(ask(agent, Prompt(id="x", version=1, model="m", text=""), "q"))
-    assert answer.outcome == "ok" and "couldn't find" in answer.text
+def test_an_agent_that_corrects_its_own_query_keeps_its_answer() -> None:
+    assert outcome([ERP_UNAVAILABLE], [None]) == "ok"
+
+
+@pytest.mark.parametrize("error", [None, "end_date must be on or before today."])
+def test_a_refused_or_normal_lookup_keeps_the_models_answer(error: str | None) -> None:
+    assert outcome([error]) == "ok"

@@ -19,5 +19,5 @@ class ErpSettings(BaseSettings):
     auth_scope: str = "Erp.Read"
     public_url: str = "http://localhost:8001"  # where clients reach this server
 
-    tools_prompt: str = "erp-tools.v1"
+    tools_prompt: str = "erp-tools.v2"
     managed_identity_client_id: str | None = Field(default=None, validation_alias="AZURE_CLIENT_ID")
