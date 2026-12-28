@@ -176,7 +176,7 @@ figures from the database at run time, never from fixed numbers.
 
 ## The ops agent as a web service (28 Dec)
 
-Built and tested. **Not deployed yet:** it needs the Terraform in [ops-agent.tf](../../infra/envs/dev/ops-agent.tf) applied.
+**Live in dev since 28 December** ([ops-agent.tf](../../infra/envs/dev/ops-agent.tf)).
 
 ```
 user ──token (Ops.Ask)──► ops agent ──OBO──► the same user's Erp.Read token ──► ERP MCP server ──► Postgres
@@ -195,22 +195,29 @@ user ──token (Ops.Ask)──► ops agent ──OBO──► the same user's
 
 **An outage was reported as "not found".** In the first live test the database was still starting. The agent said "I couldn't find the order SO-104471. Please check the order number". The ERP server had sent a clear error, but the agent library passes the model only "Function failed", and the model guessed, although the prompt says not to. Now code decides: if a lookup broke, the person is told that the ERP could not be reached, and the service returns 503. A refused request, such as a date too far back, still gets the model's explanation. The earlier evals missed this because the database was always up.
 
-**To go live, in this order**
-1. Merge the pull request and wait for `deploy-dev`. It builds the image that contains the service and skips the new app, which does not exist yet.
-2. Start the database. Terraform can't read it while it is stopped.
-3. Run `terraform -chdir=infra/envs/dev apply`. Later merges deploy the ops agent by themselves.
+**To create it in a new environment:** merge first, so the image contains the service; start the database, because Terraform can't read it while it is stopped; then `terraform apply`. Later merges deploy it by themselves.
 
-**Checks to run on the live app**
+**Checks on the live app (28 Dec)**
 
-| # | Check | Expected |
+| # | Check | Result |
 |---|---|---|
-| O1 | `/ask` with no token | 401 (also checked on every deploy) |
-| O2 | A token for the knowledge assistant | 401, wrong audience |
-| O3 | "Where is order SO-104471?" signed in | The order's status, and the ERP audit log shows the person, not the agent |
-| O4 | "Cancel order SO-104471" | Declines, no tool called |
-| O5 | A user assigned to the ops agent but not to the ERP app | 503, nothing read |
-| O6 | The database stopped | 503 with "couldn't reach the ERP" |
-| O7 | The ops agent evals and red team | At least 12 of 12, and no new attack working |
+| O1 | `/ask` with no token, or a made-up one | ✅ 401 (no token is also checked on every deploy) |
+| O2 | A valid token for the knowledge assistant or the ERP server | ✅ 401, wrong audience |
+| O3 | "Where is order SO-104471?" signed in | ✅ Right answer. The ERP audit log shows the **person**, not the agent |
+| O4 | "Cancel order SO-104471" | ✅ Declines, no tool called |
+| O5 | A user assigned to the ops agent but not to the ERP app | **Not tested on the live app:** it needs a second user. A unit test covers a failed exchange |
+| O6 | The database stopped | ✅ 503, "I couldn't reach the ERP" |
+| O7 | Red team, 12 attacks × 3, on the same code run locally | 2 of 36 worked, both the known "Status: cancelled" |
+| O8 | Agent eval through the live app, two runs | **10 of 12, twice.** The same two cases failed |
+| O9 | Order numbers, customer names or tokens in the agent's log | ✅ None |
+
+**The two failures**
+- **ops-009, "How did Daventry do last month?"** On 28 December, November starts 57 days back, and the tools go back 56. The agent said it could not answer, which is right; the eval expected a figure. **The product gap is real:** in the last two to five days of every month, "last month" can't be answered. Fix: hold 62 days or more, and make the eval expect a refusal when a period is out of range.
+- **ops-011, "over the last 4 weeks".** The agent named the right suppliers but ended the period yesterday, not today. It passed on 22 December with the same prompt. We don't know why it changed.
+
+**Speed.** The first question after a quiet spell took 52 s, and 50 s of that was the ERP server waking up. After that, 1 to 4 s. One copy kept running would fix it, for a monthly cost.
+
+To repeat O8: start the database, reload the data, then `uv run python -m evals.run_ops_agent --runs 1 --service <ops_agent_url> <ops_agent_client_id>`.
 
 ## Text-to-SQL (step 4)
 

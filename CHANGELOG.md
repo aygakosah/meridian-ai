@@ -4,7 +4,8 @@ All notable changes, one entry per weekly tag. Format: [Keep a Changelog](https:
 
 ## [Unreleased]
 ### Added
-- **Ops agent web service** (`services/ops_agent/app.py`): Entra sign-in, the user's own ERP access through on-behalf-of, 30 questions an hour per person. Terraform and the deploy step are ready; not deployed yet.
+- **Ops agent web service** (`services/ops_agent/app.py`): Entra sign-in, the user's own ERP access through on-behalf-of, 30 questions an hour per person. Live in dev since 28 December.
+- The agent eval can question the deployed app (`--service`).
 ### Fixed
 - An ERP outage is no longer reported as "order not found".
 

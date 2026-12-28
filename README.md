@@ -9,7 +9,7 @@ All data is synthetic. The company and its people (Priya, Tom, Helen, Ruth and A
 | Workflow | How it works | Status |
 |---|---|---|
 | **Knowledge assistant** | Answers staff questions from company documents, with citations. Search returns only what the person's security groups allow | Deployed to Azure (dev) |
-| **Operations agent** | Answers questions about orders through an MCP server. It can also write its own SQL, which is checked first and runs read-only | MCP server deployed, agent runs locally |
+| **Operations agent** | Answers questions about orders through an MCP server. It can also write its own SQL, which is checked first and runs read-only | Deployed to Azure (dev), using each person's own ERP access |
 | **Supplier invoices** | Reads PDFs, matches them to purchase orders, asks a person about problems, and needs approval above £5,000 | Runs locally against Azure services |
 | **Late deliveries** | Plans what to do with each affected order and drafts customer messages | Runs locally |
 
@@ -50,7 +50,8 @@ These are small, synthetic tests, not production results. Each linked document b
 ## Known gaps
 
 - "Status: cancelled" typed into an ERP text field still misleads the operations agent.
-- There is no limit per person, no automatic package scan and no alerting yet.
+- Only the operations agent has a limit per person. There is no automatic package scan and no alerting yet.
+- Late in the month, the operations agent can't answer "how did we do last month?", because its tools go back only 56 days.
 - Only the dev environment exists. The agent and invoice evals run by hand, not in CI.
 
 The full list is in the [threat model](docs/security/threat-model.md#open-gaps).

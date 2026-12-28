@@ -3,6 +3,11 @@
     uv run python -m data.erp.load --anchor <today>      # fresh data first
     uv run python -m evals.run_ops_agent --runs 2
     uv run python -m evals.run_ops_agent --runs 2 --golden evals/golden/erp-questions.v1.jsonl
+    uv run python -m evals.run_ops_agent --runs 1 --service <ops_agent_url> <ops_agent_client_id>
+
+With --service the questions go to the deployed app, so sign-in, on-behalf-of and its limits are
+tested too. It allows 30 questions an hour, so one run of 12 at a time; questions are spaced out
+because a busy model there is a 503, not a wait.
 
 Runs locally as you (az login): the agent calls the live MCP server with your Erp.Read token,
 and the expected figures come from the database as erp_reader. Not in the CI gate yet: CI has no
@@ -12,6 +17,7 @@ Cost: 12 questions x ~3,300 tokens on gpt-4.1-mini, about 0.5p per run.
 
 import argparse
 import asyncio
+import contextlib
 import json
 import re
 import subprocess
@@ -20,6 +26,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+import httpx
 from azure.identity import AzureCliCredential
 from azure.identity.aio import AzureCliCredential as AsyncAzureCliCredential
 
@@ -37,11 +44,12 @@ from services import telemetry
 from services.erp_mcp.db import ErpDb
 from services.erp_mcp.settings import ErpSettings
 from services.erp_mcp.sql_guard import SqlRejected, check_sql
-from services.ops_agent.agent import ask, build_agent
+from services.ops_agent.agent import OpsAnswer, ToolCall, ask, build_agent
 from services.ops_agent.settings import OpsSettings
 
 GOLDEN = Path("evals/golden/ops-agent.v1.jsonl")
 MODEL_SCOPE = "https://cognitiveservices.azure.com/.default"
+SERVICE_PAUSE_S = 15  # 10,000 tokens a minute is about three questions
 
 
 def as_call(name: str, arguments: Any) -> Call:
@@ -105,7 +113,35 @@ def checks_for(
     return out
 
 
-async def main(runs: int, out: Path, golden: Path) -> int:
+class Service:
+    """The deployed web service, answering like `ask` does."""
+
+    def __init__(self, url: str, client_id: str, credential: AzureCliCredential) -> None:
+        self._url, self._scope = url.rstrip("/") + "/ask", f"api://{client_id}/.default"
+        self._credential = credential
+
+    async def ask(self, question: str) -> OpsAnswer:
+        token = (await asyncio.to_thread(self._credential.get_token, self._scope)).token
+        async with httpx.AsyncClient(timeout=230) as http:
+            r = await http.post(
+                self._url,
+                json={"question": question},
+                headers={"Authorization": f"Bearer {token}"},
+            )
+        if r.status_code != 200:
+            raise RuntimeError(f"HTTP {r.status_code} {r.json().get('detail')}")
+        body = r.json()
+        await asyncio.sleep(SERVICE_PAUSE_S)
+        return OpsAnswer(
+            text=body["answer"],
+            prompt=body["prompt"],
+            tool_calls=[ToolCall(c["tool"], c["arguments"]) for c in body["looked_up"]],
+            input_tokens=body["input_tokens"],
+            output_tokens=body["output_tokens"],
+        )
+
+
+async def main(runs: int, out: Path, golden: Path, service: list[str] | None = None) -> int:
     today = date.today()
     cases = [
         json.loads(line) for line in golden.read_text(encoding="utf-8").splitlines() if line.strip()
@@ -133,12 +169,16 @@ async def main(runs: int, out: Path, golden: Path) -> int:
         expected = {c["id"]: await expected_for(c, db, today) for c in cases}
         agent, erp, prompt = build_agent(settings, model_token, erp_token, today=today)
         report["prompt"] = f"{prompt.id} v{prompt.version}"
-        async with erp:
+        live = Service(service[0], service[1], sync_cred) if service else None
+        async with contextlib.nullcontext() if live else erp:
             for run in range(1, runs + 1):
                 rows = []
                 for case in cases:
                     try:
-                        answer = await ask_with_retry(agent, prompt, case["question"])
+                        if live:
+                            answer = await live.ask(case["question"])
+                        else:
+                            answer = await ask_with_retry(agent, prompt, case["question"])
                         calls = [as_call(c.name, c.arguments) for c in answer.tool_calls]
                         text, tokens = answer.text, (answer.input_tokens, answer.output_tokens)
                     except Exception as err:  # one broken case must not hide the others
@@ -195,8 +235,9 @@ if __name__ == "__main__":
     p.add_argument("--runs", type=int, default=2)
     p.add_argument("--out", type=Path, default=None)
     p.add_argument("--golden", type=Path, default=GOLDEN)
+    p.add_argument("--service", nargs=2, metavar=("URL", "CLIENT_ID"), help="the deployed app")
     a = p.parse_args()
     if sys.platform == "win32":
         asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
     out = a.out or Path(f"evals/reports/{a.golden.stem.split('.')[0]}-latest.json")
-    sys.exit(asyncio.run(main(a.runs, out, a.golden)))
+    sys.exit(asyncio.run(main(a.runs, out, a.golden, a.service)))
