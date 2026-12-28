@@ -1,5 +1,6 @@
 """Settings for the ops agent. Environment variables prefixed OPS_."""
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -21,3 +22,11 @@ class OpsSettings(BaseSettings):
     # 45 s, not 15: the MCP server scales to zero and its cold start took longer than 15 s
     # (16 Dec). Keeping one replica warm would cost money; waiting costs nothing.
     tool_timeout_seconds: int = 45
+
+    # The web service (app.py). Without these settings /ask answers 503, never "no sign-in".
+    auth_tenant_id: str | None = None
+    auth_client_id: str | None = None  # the ops agent's app registration
+    auth_scope: str = "Ops.Ask"
+    managed_identity_client_id: str | None = Field(default=None, validation_alias="AZURE_CLIENT_ID")
+    questions_per_hour: int = 30  # per person
+    request_seconds: float = 180  # Container Apps cuts a request off at 240 s; answer before that

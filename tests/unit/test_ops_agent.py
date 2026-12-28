@@ -1,12 +1,18 @@
 """Ops agent: code-side guardrails (allowed tools, loop limits, date in the prompt)."""
 
+import asyncio
 from datetime import date
 from types import SimpleNamespace
 from typing import Any
 
+import pytest
+
+from services.erp_mcp.messages import ERP_UNAVAILABLE
 from services.knowledge.prompts import Prompt
 from services.ops_agent.agent import (
     ALLOWED_TOOLS,
+    ERP_DOWN,
+    ask,
     bearer_headers,
     build_agent,
     instructions,
@@ -69,3 +75,39 @@ def test_tool_calls_extracted_from_response() -> None:
     response = SimpleNamespace(messages=[SimpleNamespace(contents=[text, call])])
     (only,) = tool_calls(response)
     assert only.name == "get_order" and only.arguments == {"order_id": "SO-1"}
+
+
+class OneResult:
+    """An agent whose one lookup ended with `exception`, and whose model guessed anyway."""
+
+    def __init__(self, exception: str | None) -> None:
+        self.exception = exception
+
+    async def run(self, question: str) -> Any:
+        call = SimpleNamespace(type="function_call", name="get_order", arguments={})
+        result = SimpleNamespace(type="function_result", exception=self.exception)
+        return SimpleNamespace(
+            messages=[SimpleNamespace(contents=[call]), SimpleNamespace(contents=[result])],
+            text="I couldn't find that order. Please check the number.",
+        )
+
+
+@pytest.mark.parametrize(
+    "exception",
+    [
+        ERP_UNAVAILABLE,
+        "Failed to call tool 'get_order' after retries.",
+        "Request 'tools/call' timed out",
+    ],
+)
+def test_an_outage_is_never_reported_as_not_found(exception: str) -> None:
+    agent: Any = OneResult(exception)
+    answer = asyncio.run(ask(agent, Prompt(id="x", version=1, model="m", text=""), "q"))
+    assert (answer.text, answer.outcome) == (ERP_DOWN, "erp_unavailable")
+
+
+@pytest.mark.parametrize("exception", [None, "end_date must be on or before today."])
+def test_a_refused_or_normal_lookup_keeps_the_models_answer(exception: str | None) -> None:
+    agent: Any = OneResult(exception)
+    answer = asyncio.run(ask(agent, Prompt(id="x", version=1, model="m", text=""), "q"))
+    assert answer.outcome == "ok" and "couldn't find" in answer.text

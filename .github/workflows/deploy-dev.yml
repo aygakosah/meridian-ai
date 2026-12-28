@@ -30,6 +30,7 @@ env:
   RESOURCE_GROUP: rg-meridian-dev-uks
   APP: ca-knowledge-dev
   ERP_APP: ca-erp-mcp-dev # Week 6: the ERP MCP server, same image, different command
+  OPS_APP: ca-ops-agent-dev # the ops agent, same image again
 
 jobs:
   deploy:
@@ -94,4 +95,22 @@ jobs:
             echo "not ready yet ($i/12): $code"; sleep 10
           done
           echo "/mcp without a token -> $code"
+          test "$code" = "401"
+
+      - name: Deploy ops agent (same image) and check it refuses callers without sign-in
+        run: |
+          if ! az containerapp show -n "$OPS_APP" -g "$RESOURCE_GROUP" -o none 2>/dev/null; then
+            echo "$OPS_APP not created yet (terraform apply pending): skipping"; exit 0
+          fi
+          az containerapp update -n "$OPS_APP" -g "$RESOURCE_GROUP" --image "$IMAGE" \
+            --query "properties.latestRevisionName" -o tsv
+          FQDN=$(az containerapp show -n "$OPS_APP" -g "$RESOURCE_GROUP" \
+            --query "properties.configuration.ingress.fqdn" -o tsv)
+          for i in $(seq 1 12); do
+            if curl -fsS "https://$FQDN/health"; then break; fi
+            echo "not ready yet ($i/12)"; sleep 10
+          done
+          code=$(curl -s -o /dev/null -w "%{http_code}" -X POST "https://$FQDN/ask" \
+            -H "Content-Type: application/json" -d '{"question":"Where is order SO-104471?"}')
+          echo "/ask without a token -> $code"
           test "$code" = "401"

@@ -21,6 +21,7 @@ from pydantic import AnyHttpUrl, Field
 
 from services.erp_mcp import queries
 from services.erp_mcp.db import Db
+from services.erp_mcp.messages import ERP_UNAVAILABLE
 from services.erp_mcp.queries import GroupBy, Site
 from services.erp_mcp.sql_guard import MAX_SQL_CHARS, SqlRejected, check_sql
 from services.erp_mcp.tool_specs import load_specs, require
@@ -66,9 +67,7 @@ async def _audited(tool: str, args: dict[str, Any], run: Callable[[], Awaitable[
     except Exception as err:
         log.exception("tool %s failed", tool)
         entry |= {"outcome": "error", "error_type": type(err).__name__}
-        raise ToolError(
-            "The ERP could not be reached or the query failed; try again later."
-        ) from err
+        raise ToolError(ERP_UNAVAILABLE) from err
     else:
         rows = 0 if result is None else len(result.get("orders", result.get("groups", [result])))
         entry |= {"outcome": "not_found" if result is None else "ok", "rows": rows}
