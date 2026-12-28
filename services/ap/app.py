@@ -23,7 +23,7 @@ import psycopg
 from azure.ai.documentintelligence.aio import DocumentIntelligenceClient
 from azure.core.exceptions import AzureError, HttpResponseError
 from azure.identity.aio import DefaultAzureCredential
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from pydantic import BaseModel, Field
@@ -38,12 +38,11 @@ from services.ap.store import Conn, row, rows
 from services.ap.workflow import Refused, decide, waiting_for, why_not
 from services.knowledge.auth import (
     Authenticator,
-    AuthError,
     EntraTokenValidator,
     User,
-    bearer_token,
 )
 from services.limits import HourlyLimit
+from services.web import sign_in
 
 logger = logging.getLogger("ap.app")
 
@@ -197,16 +196,7 @@ def create_app(
         logger.error("database unavailable: %s", type(err).__name__)
         return JSONResponse({"detail": "The invoice database is not available"}, 503)
 
-    async def user(authorization: Annotated[str | None, Header()] = None) -> User:
-        checker: Authenticator | None = app.state.authenticator
-        if checker is None:
-            raise HTTPException(503, "Sign-in is not configured")
-        try:
-            return await checker.authenticate(bearer_token(authorization))
-        except AuthError as err:
-            raise HTTPException(err.status, err.detail) from err
-
-    SignedIn = Annotated[User, Depends(user)]
+    SignedIn = Annotated[User, Depends(sign_in(app))]
 
     # `who` comes first, so nobody opens a database connection without signing in.
     async def conn(who: SignedIn) -> AsyncIterator[Conn]:

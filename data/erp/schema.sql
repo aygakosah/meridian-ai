@@ -64,6 +64,12 @@ CREATE TABLE erp.shipments (
     despatched_on date NOT NULL,
     delivered_on  date                     -- NULL = in transit
 );
+CREATE TABLE erp.stock (
+    site_id  text NOT NULL REFERENCES erp.sites,
+    sku      text NOT NULL REFERENCES erp.products,
+    spare    integer NOT NULL CHECK (spare >= 0),  -- on the shelf and not promised to any order
+    PRIMARY KEY (site_id, sku)
+);
 CREATE INDEX ON erp.orders (site_id, promised_date);
 CREATE INDEX ON erp.order_lines (po_id);
 CREATE INDEX ON erp.shipments (order_id);
@@ -88,6 +94,9 @@ CREATE VIEW reporting.purchase_orders AS
 SELECT po.po_id, po.supplier_id, su.name AS supplier_name, po.site_id, po.sku, po.qty,
        po.expected_date, po.received_date
 FROM erp.purchase_orders po JOIN erp.suppliers su USING (supplier_id);
+
+CREATE VIEW reporting.stock AS
+SELECT site_id, sku, spare FROM erp.stock;
 
 CREATE VIEW reporting.customers AS
 SELECT customer_id, name, segment, region, otif_target FROM erp.customers;

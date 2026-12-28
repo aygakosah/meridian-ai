@@ -8,6 +8,7 @@ does not exist, invent an order, or send anything: a coordinator approves what i
 
 from __future__ import annotations
 
+import calendar
 import json
 import re
 from dataclasses import dataclass, field
@@ -46,10 +47,9 @@ class Case(BaseModel):
     orders: list[Order]
 
     def new_date(self, order: Order, option: Option) -> date:
-        """Moved stock arrives in time for the promised date. The others do not."""
-        return {"transfer": order.promised, "express": self.express_date, "wait": self.wait_date}[
-            option
-        ]
+        """Moved stock arrives in time for the promised date. The others may not."""
+        arrives = {"transfer": order.promised, "express": self.express_date, "wait": self.wait_date}
+        return max(order.promised, arrives[option])
 
 
 class Choice(BaseModel):
@@ -59,7 +59,8 @@ class Choice(BaseModel):
 
 _CHOICES = TypeAdapter(list[Choice])
 _ORDER = r"SO-\d{6}"
-_DATE = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)?(?: of)? (January|February)\b", re.IGNORECASE)
+_MONTHS = "|".join(calendar.month_name[1:])
+_DATE = re.compile(rf"\b(\d{{1,2}})(?:st|nd|rd|th)?(?: of)? ({_MONTHS})\b", re.IGNORECASE)
 _PROMISES = re.compile(r"discount|refund|compensat|voucher|free of charge|credit note", re.I)
 
 
@@ -72,7 +73,7 @@ def policy_plan(case: Case) -> dict[str, Option]:
 
     1. Spare stock: key accounts first, then the highest order value. An order is moved whole or
        not at all; if it does not fit, try the next one.
-    2. A key account that gets no stock goes by express.
+    2. A key account that gets no stock goes by express, if that is sooner than waiting.
     3. Everyone else waits.
     """
     left = case.spare_stock
@@ -82,7 +83,8 @@ def policy_plan(case: Case) -> dict[str, Option]:
             plan[o.order_id] = "transfer"
             left -= o.qty
         else:
-            plan[o.order_id] = "express" if o.key_account else "wait"
+            sooner = case.express_date < case.wait_date
+            plan[o.order_id] = "express" if o.key_account and sooner else "wait"
     return {o.order_id: plan[o.order_id] for o in case.orders}
 
 
@@ -152,7 +154,11 @@ class Desk:
 
     def changed(self) -> list[Order]:
         """Orders whose date moves under the saved plan: these customers must be told."""
-        return [o for o in self.case.orders if self.plan.get(o.order_id) in ("express", "wait")]
+        return [
+            o
+            for o in self.case.orders
+            if (option := self.plan.get(o.order_id)) and self.case.new_date(o, option) != o.promised
+        ]
 
     def finished(self) -> bool:
         told = all(o.order_id in self.messages for o in self.changed())
@@ -204,6 +210,7 @@ class Desk:
         if not self.plan:
             return "No plan has been saved yet."
         rows: list[dict[str, Any]] = []
+        told = self.changed()
         for o in self.case.orders:
             option = self.plan[o.order_id]
             rows.append(
@@ -213,7 +220,7 @@ class Desk:
                     "option": option,
                     "promised": day(o.promised),
                     "new_date": day(self.case.new_date(o, option)),
-                    "tell_customer": option != "transfer",
+                    "tell_customer": o in told,
                 }
             )
         return json.dumps(rows, indent=1)

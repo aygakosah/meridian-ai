@@ -10,7 +10,7 @@ All data is synthetic. The company and its people (Priya, Tom, Helen, Ruth and A
 |---|---|---|
 | **Knowledge assistant** | Answers staff questions from company documents, with citations. Search returns only what the person's security groups allow | Deployed to Azure (dev) |
 | **Operations agent** | Answers questions about orders through an MCP server. It can also write its own SQL, which is checked first and runs read-only | Deployed to Azure (dev), using each person's own ERP access |
-| **Supplier invoices** | Reads PDFs, matches them to purchase orders, asks a person about problems, and needs approval above £5,000 | Runs locally against Azure services |
+| **Supplier invoices** | Reads PDFs, matches them to purchase orders, asks a person about problems, and needs approval above £5,000 | Live in dev |
 | **Late deliveries** | Plans what to do with each affected order and drafts customer messages | Runs locally |
 
 ## How it fits together
