@@ -45,9 +45,11 @@ locals {
 }
 
 resource "azurerm_static_web_app" "web" {
-  name                         = "stapp-meridian-dev"
-  resource_group_name          = azurerm_resource_group.dev.name
-  location                     = "westeurope" # not offered in the UK. Only the page's own files live here, never data
+  name                = "stapp-meridian-dev"
+  resource_group_name = azurerm_resource_group.dev.name
+  # Not offered in the UK, and West Europe refuses new customers (28 Dec 2026). Only the page's own
+  # files live here: the browser sends data straight to the services in UK South.
+  location                     = "eastus2"
   sku_tier                     = "Free"
   sku_size                     = "Free"
   preview_environments_enabled = false
