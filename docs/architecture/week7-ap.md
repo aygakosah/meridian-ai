@@ -334,6 +334,13 @@ Two invoices were posted, one waited for its delivery, and one went to a clerk w
 approver was refused, and the refusal was recorded. An upload takes 9 to 14 s once warm, 7 to 8 s of it
 reading the PDF. The first four, sent together from cold, took 28 s each.
 
+**First deploy (28 Dec): it did not start.** The PDF reader package was listed as a development tool, so
+it was on the laptop and missing from the image. Tests could not see that, because they run with the
+development tools installed. CI now imports every service inside the image it builds.
+
+**A stopped database and a waiting message do not mix.** The job fails before it takes the message, so
+Service Bus starts it again every minute until the database is back. Nothing is lost, but it uses compute.
+
 **In dev, one person holds every approver role**, so that one person can show the whole flow. In real
 use each role is a different person.
 

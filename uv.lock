@@ -1054,6 +1054,7 @@ dependencies = [
     { name = "agent-framework-openai" },
     { name = "agent-framework-orchestrations" },
     { name = "aiohttp" },
+    { name = "azure-ai-documentintelligence" },
     { name = "azure-identity" },
     { name = "azure-monitor-opentelemetry" },
     { name = "azure-search-documents" },
@@ -1070,7 +1071,6 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "azure-ai-documentintelligence" },
     { name = "azure-storage-blob" },
     { name = "mypy" },
     { name = "pre-commit" },
@@ -1084,6 +1084,7 @@ requires-dist = [
     { name = "agent-framework-openai", specifier = "==1.18.2" },
     { name = "agent-framework-orchestrations", specifier = ">=1.4.2,<2" },
     { name = "aiohttp", specifier = ">=3.14.5" },
+    { name = "azure-ai-documentintelligence", specifier = ">=1.0.2" },
     { name = "azure-identity", specifier = ">=1.27.1" },
     { name = "azure-monitor-opentelemetry", specifier = ">=1.8.13" },
     { name = "azure-search-documents", specifier = ">=12.1.0" },
@@ -1100,7 +1101,6 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "azure-ai-documentintelligence", specifier = ">=1.0.2" },
     { name = "azure-storage-blob", specifier = ">=12.31.1" },
     { name = "mypy", specifier = ">=2.4.1" },
     { name = "pre-commit", specifier = ">=4.7.0" },
