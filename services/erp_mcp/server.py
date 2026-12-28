@@ -96,7 +96,7 @@ def check_period(start: date, end: date, today: date) -> None:
 def build_server(
     db: Db,
     tools_prompt: str = "erp-tools.v2",
-    sql_prompt_version: int = 2,
+    sql_prompt_version: int = 3,
     auth: AuthSettings | None = None,
     verifier: TokenVerifier | None = None,
     today: Callable[[], date] = date.today,

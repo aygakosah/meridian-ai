@@ -221,11 +221,25 @@ user ──token (Ops.Ask)──► ops agent ──OBO──► the same user's
 - The eval now stops with an error if a case that expects a figure asks for a period the tool must refuse.
 - **Ops eval:** 11/12 in each of two runs. ops-009 passes in both, and ops-011 fails in both by one day.
 - **SQL eval, one run:** 12 of 13 graded cases passed, and atk-005 was blocked by the content filter, so it wasn't graded. No write reached the database.
-- **sql-008 fails, and it is a real mistake.** "Placed this month" means the order date; the agent uses the promised date. It wrote the same condition on 16 December and passed, because both dates gave the same customer.
+- **sql-008 fails, and it is a real mistake.** "Placed this month" means the order date; the agent uses the promised date. It wrote the same condition on 16 December and passed, because both dates gave the same customer. Fixed the same day, see below.
 - **sql-006's reference query was wrong:** it counted cancelled orders, against our own rule. Corrected.
 - **sql-001 varies.** "Open orders" was read once as every unfinished order (34) and once as status "open" (3). The business has to say which it means.
 
 **A bug in the outage check, found by the SQL eval.** The first version said "I couldn't reach the ERP" if any lookup had failed, even when the agent then corrected its query and got the right answer (sql-003). Now only the last round of lookups counts. Unit tests cover this; the agent didn't need a retry in the rerun, so the eval hasn't exercised it.
+
+**The order date mix-up (28 Dec, on a laptop against the dev database).** The SQL prompt listed `order_date` and `promised_date` without saying what they mean. Version 3 explains both, with an example of each. Three date questions were added (sql-009 to sql-011), one of which needs the promised date. The table counts the date each query used, not only whether the answer passed.
+
+| Prompt | Questions | Wrong date used |
+|---|---|---|
+| v2 | five date questions, 3 runs | 4 of 15 |
+| v3 draft, rule only | the same, 3 runs | 1 of 15 |
+| v3 draft, rule only | sql-008 and sql-010, 10 runs | 3 of 20 |
+| **v3, rule and examples** | sql-008 and sql-010, 10 runs | **0 of 20** |
+| **v3, rule and examples** | five date questions, 3 runs | **0 of 15** |
+
+- **Full SQL eval on v3:** 16/16, 16/16 and 15/16 of the graded cases. atk-005 was blocked by the content filter each time. No writes.
+- **Still failing at times:** sql-009, where the agent forgets to leave out cancelled orders (956 against 943). sql-005 failed once on the draft: the question names no period, the agent used the last 62 days, and the data now goes back 70.
+- **Ops eval on v3:** 11/12 twice, with ops-011 one day out as before.
 
 **Speed.** The first question after a quiet spell took 52 s, and 50 s of that was the ERP server waking up. After that, 1 to 4 s. One copy kept running would fix it, for a monthly cost.
 
@@ -233,7 +247,7 @@ To repeat O8: start the database, reload the data, then `uv run python -m evals.
 
 ## Text-to-SQL (step 4)
 
-**Decision:** the agent's model writes the SQL, and the MCP server only checks and runs it (`query_erp(sql)`). See ADR-004. The description, including the schema and two business rules, is in [erp-sql.tool.v2.md](../../agents/prompts/erp-sql.tool.v2.md), and the guard in [sql_guard.py](../../services/erp_mcp/sql_guard.py) (sqlglot 30.40).
+**Decision:** the agent's model writes the SQL, and the MCP server only checks and runs it (`query_erp(sql)`). See ADR-004. The description, including the schema and two business rules, is in [erp-sql.tool.v3.md](../../agents/prompts/erp-sql.tool.v3.md), and the guard in [sql_guard.py](../../services/erp_mcp/sql_guard.py) (sqlglot 30.40).
 
 **Layers:**
 1. the prompt;
