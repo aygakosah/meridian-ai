@@ -46,3 +46,4 @@ private/
 
 # Web page build
 web/dist/
+data/demo/out/
