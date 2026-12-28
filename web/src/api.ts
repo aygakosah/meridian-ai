@@ -2,14 +2,19 @@ import { token } from "./auth";
 import { config, type Service } from "./config";
 import type {
   Approval,
+  Columns,
   CustomerNote,
   Delivery,
   DocsAnswer,
+  ImportCheck,
+  Imported,
+  ImportKind,
   Invoice,
   InvoiceDetail,
   OpsAnswer,
   Plan,
 } from "./types";
+import { workspace } from "./workspace";
 
 export class ApiError extends Error {
   constructor(
@@ -73,7 +78,8 @@ async function call<T>(
   const headers: Record<string, string> = {};
   const bearer = await token(service);
   if (bearer) headers.Authorization = `Bearer ${bearer}`;
-  if (body) headers["Content-Type"] = body instanceof Blob ? "application/pdf" : "application/json";
+  if (body) headers["Content-Type"] = body instanceof Blob ? body.type : "application/json";
+  if (service === "late" && workspace() === "trial") headers["X-Workspace"] = "trial";
   let reply: Response;
   try {
     reply = await fetch(base(service) + path, {
@@ -92,6 +98,8 @@ async function call<T>(
 }
 
 const id = encodeURIComponent;
+const chosen = (c?: Columns) => (c ? `?columns=${id(JSON.stringify(c))}` : "");
+const csv = (file: Blob) => new Blob([file], { type: "text/csv" }); // Windows calls it an Excel file
 
 export const api = {
   invoices: () => call<Invoice[]>("invoices", "GET", "/invoices"),
@@ -110,6 +118,13 @@ export const api = {
     call("late", "POST", `/plans/${c}/approve`, { messages }),
   dismissPlan: (c: number, reason: string) =>
     call("late", "POST", `/plans/${c}/dismiss`, { reason }),
+
+  imported: () => call<Imported>("late", "GET", "/trial"),
+  checkImport: (kind: ImportKind, file: Blob, c?: Columns) =>
+    call<ImportCheck>("late", "POST", `/trial/${kind}/check${chosen(c)}`, csv(file)),
+  loadImport: (kind: ImportKind, file: Blob, c?: Columns) =>
+    call<Imported>("late", "POST", `/trial/${kind}${chosen(c)}`, csv(file)),
+  deleteImport: () => call<Imported>("late", "DELETE", "/trial"),
 
   notes: () => call<CustomerNote[]>("late", "GET", "/notes"),
   addNote: (customer: string, text: string) => call("late", "POST", "/notes", { customer, text }),

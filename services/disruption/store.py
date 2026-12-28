@@ -98,15 +98,15 @@ async def build_case(conn: Conn, po_id: str, new_date: date, today: date) -> tup
            ORDER BY spare DESC, s.site_id LIMIT 1""",
         po["sku"], po["site_id"],
     )  # fmt: skip
-    from_site = stock["site_id"] if stock else next(s for s in SITES if s != po["site_id"])
+    from_site = stock["site_id"] if stock else ""  # an imported company may have one site only
     case = Case(
         case_id=po_id,
         tests="",
         supplier=po["supplier_name"],
         supplier_email="",  # the coordinator gives us the date; no outsider's text gets this far
         product=found[0]["product"],
-        site=SITES[po["site_id"]],
-        other_site=SITES[from_site],
+        site=SITES.get(po["site_id"], po["site_id"]),
+        other_site=SITES.get(from_site, from_site) or "another site",
         spare_stock=stock["spare"] if stock else 0,
         express_date=add_working_days(today, EXPRESS_WORKING_DAYS),
         wait_date=wait_date,

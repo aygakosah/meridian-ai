@@ -9,12 +9,12 @@ import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from datetime import date, datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 import psycopg
 from agent_framework.openai import OpenAIChatCompletionClient
 from azure.identity.aio import DefaultAzureCredential, get_bearer_token_provider
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from pydantic import BaseModel, Field
@@ -29,11 +29,14 @@ from services.disruption.teams import limits, run_team
 from services.knowledge.auth import Authenticator, EntraTokenValidator, User
 from services.limits import HourlyLimit
 from services.pg import Conn, connect_as
+from services.trial.api import trial_routes
 from services.web import allow_web, sign_in
 
 logger = logging.getLogger("late.app")
 MODEL_SCOPE = "https://cognitiveservices.azure.com/.default"
 Write = Callable[[Desk, dict[str, list[str]]], Awaitable[str]]  # returns what went wrong, or ""
+
+Workspace = Literal["demo", "trial"]
 
 
 class LateSettings(BaseSettings):
@@ -44,6 +47,7 @@ class LateSettings(BaseSettings):
     db_host: str
     db_user: str
     db_name: str = "erp"
+    trial_db_name: str = "trial"  # a company's own imported orders (services/trial)
     azure_endpoint: str
     deployment: str = "gpt-4.1-mini"
     auth_tenant_id: str = ""
@@ -66,7 +70,7 @@ class Delivery(BaseModel):
 
 
 class NewPlan(BaseModel):
-    po_id: str = Field(pattern=r"^PO-\d{6}$")
+    po_id: str = Field(pattern=r"^[A-Za-z0-9][\w/.#-]{0,39}$")
     new_date: date
 
 
@@ -174,6 +178,7 @@ def create_app(
     write: Write | None = None,
     plans_per_hour: int = 20,
     today: Callable[[], date] = date.today,
+    open_trial: Callable[[str], AbstractAsyncContextManager[Conn]] | None = None,
 ) -> FastAPI:
     """Tests pass fakes. Production passes nothing and reads LATE_ environment variables."""
 
@@ -194,12 +199,16 @@ def create_app(
             app.state.open_conn = lambda: connect_as(
                 "late_service", s.db_host, s.db_name, s.db_user, credential
             )
+            app.state.open_trial = lambda role: connect_as(
+                role, s.db_host, s.trial_db_name, s.db_user, credential
+            )
             app.state.write = write_with_agent(s, credential)
             yield
 
     app = FastAPI(title="Meridian late deliveries", lifespan=lifespan)
     app.state.authenticator, app.state.open_conn = authenticator, open_conn
     app.state.write, app.state.limit = write, HourlyLimit(plans_per_hour)
+    app.state.open_trial = open_trial
     allow_web(app)
     if telemetry.setup("late-deliveries"):
         FastAPIInstrumentor.instrument_app(app, excluded_urls="health")
@@ -216,8 +225,17 @@ def create_app(
     SignedIn = Annotated[User, Depends(sign_in(app))]
 
     # `who` comes first, so nobody opens a database connection without signing in.
-    async def conn(who: SignedIn) -> AsyncIterator[Conn]:
-        async with app.state.open_conn() as c:
+    async def conn(
+        who: SignedIn, x_workspace: Annotated[Workspace, Header()] = "demo"
+    ) -> AsyncIterator[Conn]:
+        """The Meridian data, or the company's own. They are separate databases, and a request
+        only ever has a connection to one."""
+        opened = (
+            app.state.open_trial("late_service")
+            if x_workspace == "trial"
+            else app.state.open_conn()
+        )
+        async with opened as c:
             yield c
 
     Db = Annotated[Conn, Depends(conn)]
@@ -285,6 +303,7 @@ def create_app(
     async def forget(customer: str, who: SignedIn, c: Db) -> dict[str, int]:
         return {"deleted": await store.forget(c, customer, who.oid)}
 
+    app.include_router(trial_routes(app, sign_in(app), today))
     return app
 
 

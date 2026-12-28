@@ -7,6 +7,7 @@ One React page over the four Meridian services.
 | Today | Sees only what needs a person now | late deliveries, invoices |
 | Late deliveries | Enters a supplier's new date, checks the plan and messages, approves or dismisses | `services/disruption` |
 | Invoices | Adds a PDF, reads what was found, approves or rejects | `services/ap` |
+| Import orders | Loads a CSV of a company's own orders, sees what is wrong with it, then uses Today and Late deliveries on it | `services/trial` |
 | Ask about orders | Asks a question, and sees which site and dates were looked up | `services/ops_agent` |
 | Ask about policy | Asks a question, and sees the documents behind the answer | `services/knowledge` |
 
@@ -20,6 +21,8 @@ npm ci
 npm run dev      # http://127.0.0.1:5173
 npm test
 ```
+
+To use your own copy of one service, start it and set its address: `LATE_URL=http://127.0.0.1:8003 npm run dev`.
 
 ## Give a demo
 
@@ -46,6 +49,9 @@ An upload limit of 20 an hour for each person allows about two resets and demos 
 - **It talks to five addresses.** The content security policy, written at build time from the real addresses (`dev/siteConfig.ts`), blocks everything else. Each service accepts browser calls from this page only (`WEB_ORIGINS`).
 - **The local server adds your token itself**, so it accepts requests from its own page only (`dev/realServices.ts`).
 - **The page's files are hosted in the US (East US 2), and the data is not.** Static Web Apps is not offered in the UK, and West Europe refuses new customers. The browser calls the services in UK South directly.
+- **Imported orders live in their own database** (`trial`), written by a role that can do nothing in the Meridian one. Every request names the data it means, and gets a connection to that database only.
+- **An order is imported whole or not at all.** Half an order would look complete on the screens, and somebody would plan with it.
+- **No model reads the file.** We guess the columns from common names and the person checks the guess. A wrong guess would be wrong for every order.
 - **Services sleep when idle.** The page wakes all four at sign-in and says so when one is slow to start.
 - **Reading confidence is not shown.** In Week 7, wrong dates scored 0.98. A high score would make a mistake look safe.
 
@@ -53,7 +59,8 @@ An upload limit of 20 an hour for each person allows about two resets and demos 
 
 - Send a message or move stock. Approving a plan records the decision.
 - Clear an invoice that has a problem. The service has no rule yet for who may override a failed check.
-- Load another company's orders.
+- Use imported orders on the invoice and question screens. Those still show Meridian's data.
+- Take real customer data. The page asks for made-up or anonymised files: real ones need a written agreement and an environment of their own.
 
 ## First deployment (done for dev on 28 December 2026)
 

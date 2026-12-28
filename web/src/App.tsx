@@ -3,11 +3,14 @@ import { wake } from "./api";
 import { signIn, signOut } from "./auth";
 import { config, SERVICES } from "./config";
 import { Documents } from "./screens/Documents";
+import { Import } from "./screens/Import";
 import { Invoices } from "./screens/Invoices";
 import { Late } from "./screens/Late";
 import { Operations } from "./screens/Operations";
 import { Overview } from "./screens/Overview";
+import type { Workspace } from "./types";
 import { Problem } from "./ui";
+import { show, useWorkspace } from "./workspace";
 
 const SCREENS = [
   ["", "Today"],
@@ -15,7 +18,10 @@ const SCREENS = [
   ["invoices", "Invoices"],
   ["operations", "Ask about orders"],
   ["documents", "Ask about policy"],
+  ["import", "Import orders"],
 ] as const;
+
+const DEMO_ONLY = new Set(["invoices", "operations", "documents"]);
 
 function useRoute(): [string, string | undefined] {
   const [hash, setHash] = useState(location.hash);
@@ -36,6 +42,7 @@ function useRoute(): [string, string | undefined] {
 
 export function App({ name, problem }: { name: string | null; problem?: string }) {
   const [screen, item] = useRoute();
+  const data = useWorkspace();
   useEffect(() => {
     // Start all four services now, so the first click does not have to wait for one.
     if (name) for (const s of SERVICES) wake(s).catch(() => {});
@@ -53,6 +60,13 @@ export function App({ name, problem }: { name: string | null; problem?: string }
         <a className="wordmark" href="#/">
           Meridian
         </a>
+        <label className="data">
+          Showing{" "}
+          <select value={data} onChange={(e) => show(e.target.value as Workspace)}>
+            <option value="demo">Meridian demo</option>
+            <option value="trial">Imported orders</option>
+          </select>
+        </label>
         <span className="person">{name}</span>
         {config && (
           <button type="button" className="quiet" onClick={() => void signOut()}>
@@ -68,8 +82,12 @@ export function App({ name, problem }: { name: string | null; problem?: string }
         ))}
       </nav>
       <main>
-        {screen === "" && <Overview />}
-        {screen === "late" && <Late open={item} />}
+        {data === "trial" && DEMO_ONLY.has(screen) && (
+          <p className="caution">This screen still shows the Meridian demo. Imported orders work in Late deliveries.</p>
+        )}
+        {screen === "" && <Overview key={data} data={data} />}
+        {screen === "late" && <Late key={data} open={item} />}
+        {screen === "import" && <Import />}
         {screen === "invoices" && <Invoices open={item} />}
         {/* These two stay in place while hidden, so an answer is not lost by looking elsewhere. */}
         <div hidden={screen !== "operations"}>

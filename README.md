@@ -70,7 +70,7 @@ uv run ruff check . && uv run mypy .
 
 | Folder | What is in it |
 |---|---|
-| `services/` | The four workflows, the MCP server and tracing |
+| `services/` | The four workflows, order import, the MCP server and tracing |
 | `agents/prompts/` | Every prompt, as a versioned file |
 | `evals/` | Test sets, graders, the CI gate and the red team |
 | `data/` | Seeded generators for documents, orders and invoices |

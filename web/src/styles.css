@@ -121,6 +121,15 @@ td small {
 .top button {
   color: inherit;
 }
+.data {
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+.data select {
+  background: #2b2723;
+  border-color: #6b635b;
+  padding: 0.25rem 0.375rem;
+}
 nav {
   display: flex;
   flex-direction: column;
@@ -389,6 +398,34 @@ tfoot th {
   margin-top: 0.625rem;
 }
 
+/* Import */
+.caution {
+  max-width: 62ch;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1.5rem;
+  border: 1px solid var(--hold);
+}
+.panel {
+  background: var(--paper);
+  padding: 1.25rem 1.5rem 1.5rem;
+}
+.panel > * + * {
+  margin-top: 0.75rem;
+}
+.panel h2 {
+  margin-bottom: 0;
+}
+.panel h3 {
+  margin: 1.5rem 0 0.25rem;
+}
+.choices td {
+  vertical-align: middle;
+  padding-block: 0.375rem;
+}
+.choices label {
+  font-weight: 500;
+}
+
 /* List beside its detail */
 .split {
   display: grid;
@@ -597,6 +634,12 @@ pre {
   }
   .top {
     padding-inline: 1rem;
+  }
+  .person {
+    display: none;
+  }
+  .choices select {
+    width: 9.5rem;
   }
   nav {
     flex-direction: row;

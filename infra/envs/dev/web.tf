@@ -54,6 +54,11 @@ resource "azurerm_static_web_app" "web" {
   sku_size                     = "Free"
   preview_environments_enabled = false
   tags                         = local.tags
+
+  # The publish workflow writes these two on every run. Without this, each plan would clear them.
+  lifecycle {
+    ignore_changes = [repository_branch, repository_url]
+  }
 }
 
 # --- Sign-in ----------------------------------------------------------------------------------

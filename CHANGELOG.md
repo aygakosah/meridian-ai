@@ -11,7 +11,10 @@ All notable changes, one entry per weekly tag. Format: [Keep a Changelog](https:
 - CI imports every service inside the image it builds, so a package missing from the image fails the pull request.
 - **Web page** (`web/`): one React page over the four services, with Entra sign-in. It lists what needs a person today, takes invoice PDFs, plans late deliveries, and answers questions about orders and policy with what was looked up. Live in dev since 28 December.
 - **Demo reset** (`data/demo/reset.py`): one command gives a clean demo dated today, and checks invoices from upload to posting on the way.
+- **Import a company's own orders** (`services/trial`): a CSV with any column names, checked row by row, loaded into a separate database, then planned on the Late deliveries screen.
 ### Fixed
+- The plan screen said express goods wait for the late delivery. They don't.
+- A customer message may name the product when the product's name contains the supplier's.
 - An ERP outage is no longer reported as "order not found". An agent that corrects a failed query keeps its answer.
 - "Last month" can be answered on any day of the month: the ERP tools go back 62 days, not 56, and the generated data starts 70 days back (prompts `ops-agent.system` v3, `erp-tools` v2, `erp-sql.tool` v2).
 - The reference query for `sql-006` counted cancelled orders.
