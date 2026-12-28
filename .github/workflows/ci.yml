@@ -81,4 +81,7 @@ jobs:
       - name: Import every service inside the image
         # Tests run with the dev tools installed, so they can't see a package the image lacks.
         # On 28 Dec the invoice service was deployed without its PDF reader that way.
-        run: docker run --rm -i -e ERP_DB_USER=none meridian-knowledge:ci python - < scripts/import_services.py
+        # The ERP server refuses to start without these settings. Made-up values are enough here.
+        run: >-
+          docker run --rm -i -e ERP_DB_USER=none -e ERP_AUTH_TENANT_ID=none -e ERP_AUTH_CLIENT_ID=none
+          meridian-knowledge:ci python - < scripts/import_services.py

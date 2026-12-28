@@ -1,6 +1,7 @@
 """Import every module under services/. Run INSIDE the image (see .github/workflows/ci.yml):
 
-    docker run --rm -i -e ERP_DB_USER=none <image> python - < scripts/import_services.py
+    docker run --rm -i -e ERP_DB_USER=none -e ERP_AUTH_TENANT_ID=none -e ERP_AUTH_CLIENT_ID=none \\
+        <image> python - < scripts/import_services.py
 
 Fails if the image lacks a package, or if a service imports code the image doesn't contain.
 """
