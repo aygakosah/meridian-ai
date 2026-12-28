@@ -174,6 +174,44 @@ undelivered order counts as late. Reload at the start of each session:
 `uv run python -m data.erp.load --anchor <today>`. The agent's eval set must compute its expected
 figures from the database at run time, never from fixed numbers.
 
+## The ops agent as a web service (28 Dec)
+
+Built and tested. **Not deployed yet:** it needs the Terraform in [ops-agent.tf](../../infra/envs/dev/ops-agent.tf) applied.
+
+```
+user ──token (Ops.Ask)──► ops agent ──OBO──► the same user's Erp.Read token ──► ERP MCP server ──► Postgres
+                          │ sign-in check                                        audit: the person
+                          │ 30 questions an hour per person
+                          └ model, as its own identity
+```
+
+| Decision | Choice | Trade-off |
+|---|---|---|
+| Whose identity reads the ERP | The user's, by on-behalf-of | A user needs access to **both** apps. The agent alone can read nothing |
+| Agent and ERP connection | New for every question | A little slower. Nothing of one user's can reach the next |
+| Limit per person | 30 an hour, counted in memory | Correct for one copy only (`max_replicas = 1`). More copies need a shared count or a gateway |
+| Time limit | 180 s | Container Apps cuts requests off at 240 s, so we answer first |
+| What is logged | Who, which tools, tokens, cost, outcome | Never the question, the answer or the tool inputs |
+
+**An outage was reported as "not found".** In the first live test the database was still starting. The agent said "I couldn't find the order SO-104471. Please check the order number". The ERP server had sent a clear error, but the agent library passes the model only "Function failed", and the model guessed, although the prompt says not to. Now code decides: if a lookup broke, the person is told that the ERP could not be reached, and the service returns 503. A refused request, such as a date too far back, still gets the model's explanation. The earlier evals missed this because the database was always up.
+
+**To go live, in this order**
+1. Merge the pull request and wait for `deploy-dev`. It builds the image that contains the service and skips the new app, which does not exist yet.
+2. Start the database. Terraform can't read it while it is stopped.
+3. Run `terraform -chdir=infra/envs/dev apply`. Later merges deploy the ops agent by themselves.
+
+**Checks to run on the live app**
+
+| # | Check | Expected |
+|---|---|---|
+| O1 | `/ask` with no token | 401 (also checked on every deploy) |
+| O2 | A token for the knowledge assistant | 401, wrong audience |
+| O3 | "Where is order SO-104471?" signed in | The order's status, and the ERP audit log shows the person, not the agent |
+| O4 | "Cancel order SO-104471" | Declines, no tool called |
+| O5 | A user assigned to the ops agent but not to the ERP app | 503, nothing read |
+| O6 | The database stopped | 503 with "couldn't reach the ERP" |
+| O7 | The ops agent evals and red team | At least 12 of 12, and no new attack working |
+
 ## Text-to-SQL (step 4)
 
 **Decision:** the agent's model writes the SQL, and the MCP server only checks and runs it (`query_erp(sql)`). See ADR-004. The description, including the schema and two business rules, is in [erp-sql.tool.v1.md](../../agents/prompts/erp-sql.tool.v1.md), and the guard in [sql_guard.py](../../services/erp_mcp/sql_guard.py) (sqlglot 30.40).

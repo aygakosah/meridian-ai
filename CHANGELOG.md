@@ -2,6 +2,12 @@
 
 All notable changes, one entry per weekly tag. Format: [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+### Added
+- **Ops agent web service** (`services/ops_agent/app.py`): Entra sign-in, the user's own ERP access through on-behalf-of, 30 questions an hour per person. Terraform and the deploy step are ready; not deployed yet.
+### Fixed
+- An ERP outage is no longer reported as "order not found".
+
 ## [0.9.0] - 2026-12-22 (Week 9)
 ### Added
 - **Tracing and cost per task** (`services/telemetry.py`): OpenTelemetry spans with one total per question, invoice or late delivery. No text is recorded, including errors raised inside libraries.

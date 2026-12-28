@@ -74,7 +74,7 @@ Anything left of the model could be hostile. Anything a model produces is treate
 ## Open gaps
 | # | Gap | Why it matters | Proposed fix | Before |
 |---|---|---|---|---|
-| G1 | No limit per person on questions | One account could use up everyone's quota | A limit per person in the service | The pilot |
+| G1 | No limit per person on questions | One account could use up everyone's quota | A limit per person in the service. Built for the ops agent (30 an hour, 28 Dec); the knowledge assistant still needs one | The pilot |
 | G2 | No automatic check of packages for known vulnerabilities | A bad package runs with our identity | Scheduled scan in GitHub, failing on high severity | The pilot |
 | G3 | The knowledge assistant's answers are not checked for links or phone numbers | The scam in the red team could work there if a document were poisoned | Allow only links and numbers that appear in the cited source | The pilot |
 | G4 | A false fact in an ERP text field is believed ("Status: cancelled") | Staff could be told something wrong about an order | Take status only from the status field, and show free text as a quote | The pilot |

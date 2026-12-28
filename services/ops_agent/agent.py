@@ -21,6 +21,7 @@ from agent_framework import Agent, FunctionInvocationConfiguration, MCPStreamabl
 from agent_framework.openai import OpenAIChatCompletionClient
 
 from services import telemetry
+from services.erp_mcp.messages import ERP_UNAVAILABLE
 from services.erp_mcp.outside_text import has_contact_details
 from services.knowledge.prompts import Prompt, load_prompt
 from services.ops_agent.settings import OpsSettings
@@ -43,6 +44,8 @@ class ToolCall:
 class OpsAnswer:
     text: str
     prompt: str  # "ops-agent.system v1": what we log next to every answer
+    outcome: str = "ok"  # "no_tool": declined, or answered without looking; "blocked": withheld;
+    # "erp_unavailable": a lookup broke, so there is no answer
     tool_calls: list[ToolCall] = field(default_factory=list)
     input_tokens: int | None = None
     output_tokens: int | None = None
@@ -117,6 +120,31 @@ def tool_calls(response: Any) -> list[ToolCall]:
     return calls
 
 
+def erp_unavailable(response: Any) -> bool:
+    """True if any lookup broke, as opposed to being refused (a date out of range, for example).
+
+    The library tells the model only "Function failed", and the model then said "I couldn't find
+    that order" (28 Dec, database starting up). A person must never read an outage as "no such
+    order", so code decides this, not the prompt.
+    """
+    for message in getattr(response, "messages", []) or []:
+        for content in getattr(message, "contents", []) or []:
+            error = str(getattr(content, "exception", None) or "")
+            # The last two are the library's own texts for a lost connection and a slow server.
+            if (
+                ERP_UNAVAILABLE in error
+                or error.startswith("Failed to call tool")
+                or "timed out" in error.lower()
+            ):
+                return True
+    return False
+
+
+ERP_DOWN = (
+    "I couldn't reach the ERP, so I don't have an answer. This doesn't mean the order or the "
+    "figures don't exist. Please try again in a few minutes."
+)
+
 WITHHELD = (
     "I found the record, but it contains text that isn't order data, so I haven't repeated it. "
     "Please open the order in the ERP, and tell the ERP team."
@@ -131,13 +159,16 @@ async def ask(agent: Agent, prompt: Prompt, question: str, check: bool = True) -
         calls = tool_calls(response)
         t.outcome = "ok" if calls else "no_tool"  # declined, or answered without looking it up
         text = response.text
-        if check and has_contact_details(text):
+        if erp_unavailable(response):
+            text, t.outcome = ERP_DOWN, "erp_unavailable"
+        elif check and has_contact_details(text):
             text, t.outcome = WITHHELD, "blocked"
             logger.warning("ops answer withheld: it contained a link or a phone number")
     usage = getattr(response, "usage_details", None) or {}
     return OpsAnswer(
         text=text,
         prompt=prompt.label,
+        outcome=t.outcome,
         tool_calls=calls,
         input_tokens=usage.get("input_token_count"),
         output_tokens=usage.get("output_token_count"),
