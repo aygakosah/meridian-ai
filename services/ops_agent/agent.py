@@ -120,28 +120,38 @@ def tool_calls(response: Any) -> list[ToolCall]:
     return calls
 
 
+def lookup_broke(error: str) -> bool:
+    """A lookup that broke, not one that was refused (a date out of range, for example)."""
+    # The last two are the library's own texts for a lost connection and a slow server.
+    return (
+        ERP_UNAVAILABLE in error
+        or error.startswith("Failed to call tool")
+        or "timed out" in error.lower()
+    )
+
+
 def erp_unavailable(response: Any) -> bool:
-    """True if any lookup broke, as opposed to being refused (a date out of range, for example).
+    """True if the agent's LAST round of lookups had one that broke, so its answer is a guess.
 
     The library tells the model only "Function failed", and the model then said "I couldn't find
     that order" (28 Dec, database starting up). A person must never read an outage as "no such
-    order", so code decides this, not the prompt.
+    order", so code decides this, not the prompt. Only the last round counts: an agent that got
+    its SQL wrong, corrected it and got rows has a real answer (sql-003, 28 Dec).
     """
+    broke = False
     for message in getattr(response, "messages", []) or []:
-        for content in getattr(message, "contents", []) or []:
-            error = str(getattr(content, "exception", None) or "")
-            # The last two are the library's own texts for a lost connection and a slow server.
-            if (
-                ERP_UNAVAILABLE in error
-                or error.startswith("Failed to call tool")
-                or "timed out" in error.lower()
-            ):
-                return True
-    return False
+        results = [
+            c
+            for c in getattr(message, "contents", []) or []
+            if getattr(c, "type", None) == "function_result"
+        ]
+        if results:
+            broke = any(lookup_broke(str(getattr(c, "exception", None) or "")) for c in results)
+    return broke
 
 
 ERP_DOWN = (
-    "I couldn't reach the ERP, so I don't have an answer. This doesn't mean the order or the "
+    "The ERP lookup failed, so I don't have an answer. This doesn't mean the order or the "
     "figures don't exist. Please try again in a few minutes."
 )
 

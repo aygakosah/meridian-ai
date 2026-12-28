@@ -7,7 +7,11 @@ All notable changes, one entry per weekly tag. Format: [Keep a Changelog](https:
 - **Ops agent web service** (`services/ops_agent/app.py`): Entra sign-in, the user's own ERP access through on-behalf-of, 30 questions an hour per person. Live in dev since 28 December.
 - The agent eval can question the deployed app (`--service`).
 ### Fixed
-- An ERP outage is no longer reported as "order not found".
+- An ERP outage is no longer reported as "order not found". An agent that corrects a failed query keeps its answer.
+- "Last month" can be answered on any day of the month: the ERP tools go back 62 days, not 56, and the generated data starts 70 days back (prompts `ops-agent.system` v3, `erp-tools` v2, `erp-sql.tool` v2).
+- The reference query for `sql-006` counted cancelled orders.
+### Known limitations
+- The agent uses the promised date when asked about orders "placed" in a period (`sql-008`).
 
 ## [0.9.0] - 2026-12-22 (Week 9)
 ### Added

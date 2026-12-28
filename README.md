@@ -51,7 +51,6 @@ These are small, synthetic tests, not production results. Each linked document b
 
 - "Status: cancelled" typed into an ERP text field still misleads the operations agent.
 - Only the operations agent has a limit per person. There is no automatic package scan and no alerting yet.
-- Late in the month, the operations agent can't answer "how did we do last month?", because its tools go back only 56 days.
 - Only the dev environment exists. The agent and invoice evals run by hand, not in CI.
 
 The full list is in the [threat model](docs/security/threat-model.md#open-gaps).

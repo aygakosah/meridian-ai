@@ -14,7 +14,7 @@ class OpsSettings(BaseSettings):
     mcp_client_id: str = "88a70744-8071-4e7c-bbe2-ddd140a666f6"  # audience of Erp.Read tokens
 
     prompt_id: str = "ops-agent.system"
-    prompt_version: int = 2  # 22 Dec: 24 of 24 on the live eval, cleaning alone does less
+    prompt_version: int = 3
 
     # Loop limits: an agent that keeps calling tools is a cost and latency bug.
     max_tool_calls: int = 6

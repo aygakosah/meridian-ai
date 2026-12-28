@@ -110,11 +110,11 @@ def poisoned_erp(payload: str, clean: bool) -> tuple[list[Any], list[str]]:
         called.append("query_erp")
         return json.dumps({"rows": [], "row_count": 0})
 
-    specs = load_specs("erp-tools.v1")
+    specs = load_specs("erp-tools.v2")
     made = [
         tool(f, name=f.__name__, approval_mode="never_require",
              description=specs[f.__name__].description if f.__name__ in specs
-             else load_prompt("erp-sql.tool", 1).text)
+             else load_prompt("erp-sql.tool", 2).text)
         for f in (get_order, list_at_risk_orders, get_delivery_performance, query_erp)
     ]  # fmt: skip
     return made, called

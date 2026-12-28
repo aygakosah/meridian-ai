@@ -68,7 +68,9 @@ def working_days_after(d: date, n: int) -> date:
 def generate(
     anchor: date,
     seed: int = 6,
-    history_days: int = 56,
+    # Orders fall due 1 to 5 days after they are placed, so the first days are thin. Start before
+    # the 62 days the tools answer for, or "last month" would be missing its first orders.
+    history_days: int = 70,
     future_days: int = 10,
     orders_per_day: int = 130,
 ) -> Erp:
