@@ -178,7 +178,7 @@ class Desk:
 
     def _refuse(self, why: str) -> str:
         self.rejected.append(why)
-        return f"NOT SAVED. {why}"
+        return f"NOT SAVED. {why} Correct it and save it again."
 
     def save_brief(
         self, text: Annotated[str, Field(description="Under 80 words, for the coordinator.")]

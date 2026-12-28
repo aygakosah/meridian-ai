@@ -37,13 +37,14 @@ from services.knowledge.obo import OboTokens, TokenExchangeError, TokenProvider
 from services.limits import HourlyLimit
 from services.ops_agent.agent import OpsAnswer, ask, build_agent
 from services.ops_agent.settings import OpsSettings
-from services.web import allow_web
+from services.web import Workspace, allow_web
 
 logger = logging.getLogger("ops_agent")
 
 MODEL_SCOPE = "https://cognitiveservices.azure.com/.default"
 
-AnswerFn = Callable[[str, str], Awaitable[OpsAnswer]]  # (question, user's Erp.Read token)
+# (question, user's Erp.Read token, which data)
+AnswerFn = Callable[[str, str, Workspace], Awaitable[OpsAnswer]]
 
 
 class AskIn(BaseModel):
@@ -70,10 +71,12 @@ def answer_with_agent(settings: OpsSettings, credential: DefaultAzureCredential)
     async def model_token() -> str:
         return str((await credential.get_token(MODEL_SCOPE)).token)
 
-    async def answer(question: str, erp_token: str) -> OpsAnswer:
+    async def answer(question: str, erp_token: str, workspace: Workspace) -> OpsAnswer:
         # A new agent and ERP connection for each question: nothing of one user's can be reused
         # for the next. The date in the prompt is then always today's too.
-        agent, erp, prompt = build_agent(settings, model_token, lambda: erp_token)
+        agent, erp, prompt = build_agent(
+            settings, model_token, lambda: erp_token, workspace=workspace
+        )
         client: Any = agent.client
         async with client, erp:
             return await ask(agent, prompt, question)
@@ -150,7 +153,10 @@ def create_app(
 
     @app.post("/ask")
     async def ask_ops(
-        body: AskIn, request: Request, user: Annotated[User, Depends(current_user)]
+        body: AskIn,
+        request: Request,
+        user: Annotated[User, Depends(current_user)],
+        x_workspace: Annotated[Workspace, Header()] = "demo",
     ) -> AskOut:
         state = request.app.state
         cfg: OpsSettings = state.settings
@@ -163,7 +169,7 @@ def create_app(
         try:
             async with asyncio.timeout(cfg.request_seconds):
                 erp_token = await state.erp_tokens.token_for(user)
-                result: OpsAnswer = await state.answer(body.question, erp_token)
+                result: OpsAnswer = await state.answer(body.question, erp_token, x_workspace)
         except TokenExchangeError as err:
             logger.warning("erp token exchange failed user=%s: %s", user.oid, err)
             raise HTTPException(503, detail="Could not check your ERP access") from err
@@ -184,9 +190,10 @@ def create_app(
         cost = telemetry.price(cfg.deployment, result.input_tokens or 0, result.output_tokens or 0)
         # The audit trail. Never the question, the answer or the arguments (customer names).
         logger.info(
-            "ops_question user=%s outcome=%s tools=%s prompt=%s in=%s out=%s cost_usd=%s "
+            "ops_question user=%s data=%s outcome=%s tools=%s prompt=%s in=%s out=%s cost_usd=%s "
             "latency_ms=%d",
             user.oid,
+            x_workspace,
             result.outcome,
             [c.name for c in result.tool_calls],
             result.prompt,

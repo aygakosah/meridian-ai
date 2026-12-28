@@ -12,6 +12,7 @@ The MCP server sees the USER's token, so its audit log records who asked, not th
 """
 
 import logging
+import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import date
@@ -25,10 +26,13 @@ from services.erp_mcp.messages import ERP_UNAVAILABLE
 from services.erp_mcp.outside_text import has_contact_details
 from services.knowledge.prompts import Prompt, load_prompt
 from services.ops_agent.settings import OpsSettings
+from services.web import Workspace
 
 logger = logging.getLogger("ops_agent")
 
 ALLOWED_TOOLS = ("get_order", "list_at_risk_orders", "get_delivery_performance", "query_erp")
+
+_CODE = re.compile(r'"(?:order_id|po_id)":\s*"([^"]+)"')
 
 TokenFn = Callable[[], str]  # returns a current Erp.Read token for the signed-in user
 ModelTokenFn = Callable[[], Awaitable[str]]  # returns a token for the model endpoint
@@ -97,11 +101,16 @@ def build_agent(
     model_token: ModelTokenFn,
     user_erp_token: TokenFn,
     today: date | None = None,
+    workspace: Workspace = "demo",
 ) -> tuple[Agent, MCPStreamableHTTPTool, Prompt]:
-    prompt = load_prompt(settings.prompt_id, settings.prompt_version)
+    if workspace == "trial":
+        prompt = load_prompt(settings.imported_prompt_id, settings.imported_prompt_version)
+        url = settings.imported_mcp_url
+    else:
+        prompt, url = load_prompt(settings.prompt_id, settings.prompt_version), settings.mcp_url
     erp = MCPStreamableHTTPTool(
-        name="meridian_erp",
-        url=settings.mcp_url,
+        name="orders" if workspace == "trial" else "meridian_erp",
+        url=url,
         header_provider=bearer_headers(user_erp_token),
         allowed_tools=ALLOWED_TOOLS,
         approval_mode="never_require",  # all three are read-only; writes would need a human
@@ -128,6 +137,19 @@ def lookup_broke(error: str) -> bool:
         or error.startswith("Failed to call tool")
         or "timed out" in error.lower()
     )
+
+
+def known_codes(question: str, response: Any) -> set[str]:
+    """Order and delivery numbers from the lookups, and what the person typed. Some companies'
+    numbers look like phone numbers; an answer may repeat those, and nothing else that does."""
+    typed = {word.strip(".,;:?!()'\"#") for word in question.split()}
+    return typed | {
+        code
+        for message in getattr(response, "messages", []) or []
+        for content in getattr(message, "contents", []) or []
+        if getattr(content, "type", None) == "function_result"
+        for code in _CODE.findall(str(getattr(content, "result", "")))
+    }
 
 
 def erp_unavailable(response: Any) -> bool:
@@ -157,7 +179,7 @@ ERP_DOWN = (
 
 WITHHELD = (
     "I found the record, but it contains text that isn't order data, so I haven't repeated it. "
-    "Please open the order in the ERP, and tell the ERP team."
+    "Please open the order in your own system, and tell whoever looks after its data."
 )
 
 
@@ -171,7 +193,7 @@ async def ask(agent: Agent, prompt: Prompt, question: str, check: bool = True) -
         text = response.text
         if erp_unavailable(response):
             text, t.outcome = ERP_DOWN, "erp_unavailable"
-        elif check and has_contact_details(text):
+        elif check and has_contact_details(text, known_codes(question, response)):
             text, t.outcome = WITHHELD, "blocked"
             logger.warning("ops answer withheld: it contained a link or a phone number")
     usage = getattr(response, "usage_details", None) or {}

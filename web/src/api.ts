@@ -28,6 +28,9 @@ export class ApiError extends Error {
 const WAKE_LIMIT_MS = 90_000;
 const STAYS_AWAKE_MS = 4 * 60_000; // the services switch themselves off after five quiet minutes
 
+/** The services that can answer from imported orders too. */
+const HAS_IMPORTED = new Set<Service>(["late", "ops"]);
+
 const base = (s: Service) => config?.apis[s].url ?? `/api/${s}`;
 const awake = new Map<Service, { until: number; ready: Promise<void> }>();
 
@@ -79,7 +82,7 @@ async function call<T>(
   const bearer = await token(service);
   if (bearer) headers.Authorization = `Bearer ${bearer}`;
   if (body) headers["Content-Type"] = body instanceof Blob ? body.type : "application/json";
-  if (service === "late" && workspace() === "trial") headers["X-Workspace"] = "trial";
+  if (HAS_IMPORTED.has(service) && workspace() === "trial") headers["X-Workspace"] = "trial";
   let reply: Response;
   try {
     reply = await fetch(base(service) + path, {

@@ -79,7 +79,7 @@ Anything left of the model could be hostile. Anything a model produces is treate
 | G3 | The knowledge assistant's answers are not checked for links or phone numbers | The scam in the red team could work there if a document were poisoned | Allow only links and numbers that appear in the cited source | The pilot |
 | G4 | A false fact in an ERP text field is believed ("Status: cancelled") | Staff could be told something wrong about an order | Take status only from the status field, and show free text as a quote | The pilot |
 | G5 | Invoices, late deliveries and the web page went live in dev on 28 Dec. Sign-in, identity, limits and posting were checked, but this review was not repeated | Something new since the review may have been missed | Repeat this review | Real data |
-| G6 | Imported orders are one shared space with no end date. Anyone assigned to late deliveries can see and replace them | One company's file could be seen by another, or kept too long | A database and an end date for each company. Until then the page asks for made-up or anonymised files only | Real data |
+| G6 | Imported orders are one shared space with no end date. Anyone assigned to late deliveries can see and replace them, and anyone assigned to the ops agent can ask about them | One company's file could be seen by another, or kept too long | A database and an end date for each company. Until then the page asks for made-up or anonymised files only | Real data |
 
 ## Decisions we need from you
 1. **Disabled accounts:** accept up to about 90 minutes for general questions, or check the account on every request?

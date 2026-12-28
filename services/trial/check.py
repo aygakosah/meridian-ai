@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
-from services.erp_mcp.outside_text import clean
+from services.erp_mcp.outside_text import LINK, clean
 from services.trial.columns import Field, Sheet
 
 NUMBER = re.compile(r"[A-Za-z0-9][\w/.-]{0,29}")  # order and delivery numbers
@@ -106,7 +106,7 @@ def _units(text: str, least: int) -> int:
 
 
 def _code(text: str) -> str:
-    if not NUMBER.fullmatch(text):
+    if not NUMBER.fullmatch(text) or LINK.search(text):
         raise Wrong("Use letters, numbers and - / . only, 30 at most.")
     return text
 

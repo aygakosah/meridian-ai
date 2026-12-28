@@ -2,12 +2,16 @@
 
 import os
 from collections.abc import Awaitable, Callable
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from services.knowledge.auth import Authenticator, AuthError, User, bearer_token
+
+# Which data a request is about: Meridian's, or the orders a company imported. The page sends it in
+# the X-Workspace header, and each has its own database.
+Workspace = Literal["demo", "trial"]
 
 
 def allow_web(app: FastAPI) -> None:

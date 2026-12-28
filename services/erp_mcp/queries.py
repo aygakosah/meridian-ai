@@ -9,7 +9,7 @@ from typing import Any, Literal
 from psycopg import sql
 
 from services.erp_mcp.db import Db
-from services.erp_mcp.outside_text import clean_value
+from services.erp_mcp.outside_text import clean_row
 from services.erp_mcp.sql_guard import MAX_ROWS
 
 MAX_AT_RISK = 50
@@ -27,8 +27,8 @@ def _clean(row: dict[str, Any]) -> dict[str, Any]:
             v = v.isoformat()
         elif isinstance(v, Decimal):
             v = float(v)
-        out[k] = clean_value(v)
-    return out
+        out[k] = v
+    return clean_row(out)
 
 
 async def get_order(db: Db, order_id: str) -> dict[str, Any] | None:
@@ -81,7 +81,7 @@ LIMIT %(limit)s
 """
 
 
-async def list_at_risk_orders(db: Db, site: Site | None, days_ahead: int) -> dict[str, Any]:
+async def list_at_risk_orders(db: Db, site: str | None, days_ahead: int) -> dict[str, Any]:
     params = {"site": site, "days": days_ahead, "limit": MAX_AT_RISK + 1}
     (rows,) = await db.fetch_many([(AT_RISK_SQL, params)])
     orders = [_clean(r) for r in rows[:MAX_AT_RISK]]
@@ -131,7 +131,7 @@ ORDER BY count(*) FILTER (WHERE NOT d.on_time) DESC, 1
 
 
 async def get_delivery_performance(
-    db: Db, group_by: GroupBy, start: date, end: date, site: Site | None
+    db: Db, group_by: GroupBy, start: date, end: date, site: str | None
 ) -> dict[str, Any]:
     source, key = _GROUPS[group_by]
     query = sql.SQL(_PERF).format(key=sql.SQL(key), source=sql.SQL(source))

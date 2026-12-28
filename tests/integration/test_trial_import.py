@@ -28,17 +28,6 @@ FILE = """Order,Customer,Product,Qty,Value,Promised,Site,Key account,PO,Supplier
 STOCK = "Product,Site,Spare\nBOSCH DRILL,Leeds,12\n"
 
 
-@pytest.fixture(scope="session")
-def trial_url(db_url: str) -> str:
-    url = db_url.rsplit("/", 1)[0] + "/trial"
-    with psycopg.connect(db_url, autocommit=True) as conn:
-        conn.execute("DROP DATABASE IF EXISTS trial")
-        conn.execute("CREATE DATABASE trial")
-    with psycopg.connect(url) as conn:
-        prepare(conn)
-    return url
-
-
 Work = Callable[[httpx.AsyncClient], Awaitable[None]]
 
 

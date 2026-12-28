@@ -17,7 +17,7 @@ export function Import() {
     <>
       <h1>Use your own orders</h1>
       <p className="intro">
-        Load a spreadsheet of orders to try Late deliveries on your own business. It is kept in a separate database, away
+        Load a spreadsheet of orders, then use Late deliveries and Ask about orders on your own business. It is kept in a separate database, away
         from the demo.
       </p>
       <p className="caution">

@@ -7,7 +7,7 @@ One React page over the four Meridian services.
 | Today | Sees only what needs a person now | late deliveries, invoices |
 | Late deliveries | Enters a supplier's new date, checks the plan and messages, approves or dismisses | `services/disruption` |
 | Invoices | Adds a PDF, reads what was found, approves or rejects | `services/ap` |
-| Import orders | Loads a CSV of a company's own orders, sees what is wrong with it, then uses Today and Late deliveries on it | `services/trial` |
+| Import orders | Loads a CSV of a company's own orders, sees what is wrong with it, then uses Today, Late deliveries and Ask about orders on it | `services/trial` |
 | Ask about orders | Asks a question, and sees which site and dates were looked up | `services/ops_agent` |
 | Ask about policy | Asks a question, and sees the documents behind the answer | `services/knowledge` |
 
@@ -50,6 +50,7 @@ An upload limit of 20 an hour for each person allows about two resets and demos 
 - **The local server adds your token itself**, so it accepts requests from its own page only (`dev/realServices.ts`).
 - **The page's files are hosted in the US (East US 2), and the data is not.** Static Web Apps is not offered in the UK, and West Europe refuses new customers. The browser calls the services in UK South directly.
 - **Imported orders live in their own database** (`trial`), written by a role that can do nothing in the Meridian one. Every request names the data it means, and gets a connection to that database only.
+- **Questions about imported orders have their own tools** (`services/erp_mcp/imported.py`), at their own address on the same tool server. The person's own site names and order numbers work, and every result says which dates the file covers and what it doesn't contain. If a question needs a date the file doesn't have, code refuses it: a prompt alone once answered "no orders were placed".
 - **An order is imported whole or not at all.** Half an order would look complete on the screens, and somebody would plan with it.
 - **No model reads the file.** We guess the columns from common names and the person checks the guess. A wrong guess would be wrong for every order.
 - **Services sleep when idle.** The page wakes all four at sign-in and says so when one is slow to start.
@@ -59,7 +60,7 @@ An upload limit of 20 an hour for each person allows about two resets and demos 
 
 - Send a message or move stock. Approving a plan records the decision.
 - Clear an invoice that has a problem. The service has no rule yet for who may override a failed check.
-- Use imported orders on the invoice and question screens. Those still show Meridian's data.
+- Use imported orders on the invoice and policy screens. Those still show Meridian's data.
 - Take real customer data. The page asks for made-up or anonymised files: real ones need a written agreement and an environment of their own.
 
 ## First deployment (done for dev on 28 December 2026)

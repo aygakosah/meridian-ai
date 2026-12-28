@@ -9,6 +9,7 @@ class ErpSettings(BaseSettings):
 
     db_host: str = "psql-meridian-dev-6600.postgres.database.azure.com"
     db_name: str = "erp"
+    trial_db_name: str = "trial"  # a company's own imported orders (imported.py)
     # The Postgres login: your UPN locally, the managed identity's name when deployed.
     db_user: str
     db_role: str = "erp_reader"  # every query runs as this role, whatever the login can do

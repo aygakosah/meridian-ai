@@ -12,7 +12,11 @@ All notable changes, one entry per weekly tag. Format: [Keep a Changelog](https:
 - **Web page** (`web/`): one React page over the four services, with Entra sign-in. It lists what needs a person today, takes invoice PDFs, plans late deliveries, and answers questions about orders and policy with what was looked up. Live in dev since 28 December.
 - **Demo reset** (`data/demo/reset.py`): one command gives a clean demo dated today, and checks invoices from upload to posting on the way.
 - **Import a company's own orders** (`services/trial`): a CSV with any column names, checked row by row, loaded into a separate database, then planned on the Late deliveries screen.
+- **Questions about imported orders** (`services/erp_mcp/imported.py`): Ask about orders answers from the company's own file, and says what the file does not contain. Prompts `ops-agent-imported.system` v1, `erp-tools-imported` v1, `erp-sql-imported.tool` v1. Eval: `evals/run_ops_imported.py`.
 ### Fixed
+- An import without order dates or despatch dates no longer fills them in with the promised date.
+- An order number that looks like a phone number is no longer removed, or the answer withheld.
+- Customer messages use British spelling (`disruption-words` v3 and v4), and a refused draft tells the model to correct it and save again.
 - The plan screen said express goods wait for the late delivery. They don't.
 - A customer message may name the product when the product's name contains the supplier's.
 - An ERP outage is no longer reported as "order not found". An agent that corrects a failed query keeps its answer.
