@@ -1,12 +1,12 @@
 # Runbook: supplier invoice automation
 
-**For:** Marcus Bell's team (IT support) and whoever is on call. **Owner:** Gideon Akosah. **Status:** draft. Tested on the dev system only; the approval screen and the scheduled worker are not deployed yet.
+**For:** Marcus Bell's team (IT support) and whoever is on call. **Owner:** Gideon Akosah. **Status:** draft. Tested on the dev system only; there is no approval screen yet.
 
 ## First: is money at risk?
 
 | Situation | What to do |
 |---|---|
-| **You suspect wrong or repeated payments** | **Stop the worker.** Nothing is paid without it, and nothing is lost: approved invoices wait. Then call Ruth Adeyemi |
+| **You suspect wrong or repeated payments** | **Stop the worker** (delete the jobs `caj-ap-post-dev` and `caj-ap-daily-dev`; Terraform recreates them). Nothing is paid without it, and nothing is lost: approved invoices wait. Then call Ruth Adeyemi |
 | Payments have stopped or slowed | Not urgent for a few hours. Work through the table below |
 | Someone was wrongly allowed to approve | Remove them from `ap.approvers`, then find what they approved (query 3) |
 
@@ -27,10 +27,12 @@ Approved invoices are saved in Postgres with a message to send. The worker sends
 
 ## Commands
 
-Set `AP_DB_HOST`, `AP_DB_USER` and `AP_SERVICEBUS`, and sign in with `az login`.
+In Azure the worker runs by itself: when a message arrives, and at 07:00 UTC on working days. To start it now: `az containerapp job start -n caj-ap-daily-dev -g rg-meridian-dev-uks`.
+
+By hand: set `AP_DB_HOST`, `AP_DB_USER`, `AP_SERVICEBUS` and `AP_AZURE_ENDPOINT`, and sign in with `az login`.
 
 ```powershell
-uv run python -m services.ap.worker run              # send, post, move late approvals on
+uv run python -m services.ap.worker run              # re-check, send, post, move late approvals on
 uv run python -m services.ap.worker dead-letters     # what failed, and why
 uv run python -m services.ap.worker replay INV-0005  # try one again, after fixing the cause
 ```
@@ -63,5 +65,4 @@ There is no undo for a payment. The service has no right to delete one. Ruth's t
 ## Still missing before real use
 
 - Alerts: dead letters above zero, or anything at `ready_to_post` for more than an hour.
-- A schedule for the worker, with its own identity.
 - A restore test of the database backup (7 days are kept).

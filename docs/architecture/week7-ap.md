@@ -302,9 +302,40 @@ formatted in one place.
 - A rejected invoice gives its quantity back to the PO.
 
 **Not done yet**
-- The approval API is tested but not deployed. It needs an app registration with `Invoices.Approve`,
-  a screen, and a managed identity for the worker with rights on this one queue.
 - Reminders to approvers, and the clerk's buttons for exceptions.
+
+## As a service (28 Dec)
+
+```
+ PDF ─► API (ca-ap-dev) ─► read ─► check ─► Postgres + outbox ─► Service Bus ─► job: post it
+        signs you in                                   job every working morning: re-check, escalate
+```
+
+| Piece | File |
+|---|---|
+| Upload, list, detail, approve, reject | `services/ap/app.py` |
+| Read to decided, shared by the API, the worker and the eval | `services/ap/pipeline.py` |
+| Identity, sign-in, API and two jobs | `infra/envs/dev/ap-service.tf` |
+| Database login, run once | `data/ap/grant_app.py` |
+
+**What had to be added before it could run on its own**
+- **A way in.** Nothing accepted a PDF; only the evals loaded invoices.
+- **What was read is now saved.** Held invoices could not be checked again without it.
+- **Limits.** Five pages, 4 MB, and 20 uploads an hour per person. The reader charges per page, so one
+  2,000-page upload would otherwise cost about £15.
+
+**The same file twice is one invoice.** Its id comes from the file's contents, so it is not read again
+or paid for again.
+
+**If the queue is down, an approval is still saved.** The message stays in the outbox for the worker.
+
+**Tested on a laptop (28 Dec)** with the real reader, model, database and queue; only sign-in was faked.
+Two invoices were posted, one waited for its delivery, and one went to a clerk with a note. The wrong
+approver was refused, and the refusal was recorded. An upload takes 9 to 14 s once warm, 7 to 8 s of it
+reading the PDF. The first four, sent together from cold, took 28 s each.
+
+**In dev, one person holds every approver role**, so that one person can show the whole flow. In real
+use each role is a different person.
 
 ## Step 7 results: 100 invoices end to end (22 Dec)
 

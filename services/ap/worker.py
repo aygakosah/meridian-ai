@@ -1,10 +1,14 @@
-"""Post approved invoices, move late approvals on, and look after the dead-letter queue.
+"""Post approved invoices, check held ones again, move late approvals on, and look after the
+dead-letter queue.
 
-    uv run python -m services.ap.worker run             # one pass: send, post, escalate
+    uv run python -m services.ap.worker run             # one pass: escalate, re-check, send, post
     uv run python -m services.ap.worker dead-letters    # what failed, and why
     uv run python -m services.ap.worker replay INV-0005 # after fixing the cause
 
-Needs az login (or a managed identity), AP_DB_HOST, AP_DB_USER and AP_SERVICEBUS.
+In Azure it is a job: it starts when a message arrives, and every working morning.
+
+Needs az login (or a managed identity), AP_DB_HOST, AP_DB_USER, AP_SERVICEBUS and
+AP_AZURE_ENDPOINT.
 """
 
 from __future__ import annotations
@@ -17,14 +21,20 @@ from datetime import date
 
 from azure.identity.aio import DefaultAzureCredential
 
-from services.ap.db import ApSettings, connect
+from services import telemetry
+from services.ap.db import ApSettings, connect, open_llm
+from services.ap.pipeline import Models, recheck_held
 from services.ap.queue import Queue, ServiceBusQueue, send_waiting
 from services.ap.store import Conn
 from services.ap.workflow import escalate, post
 
 
-async def one_pass(conn: Conn, queue: Queue, today: date) -> Counter[str]:
+async def one_pass(
+    conn: Conn, queue: Queue, today: date, models: Models | None = None
+) -> Counter[str]:
     total: Counter[str] = Counter(escalated=len(await escalate(conn, today)))
+    if models:
+        total += await recheck_held(conn, today, models)
     total["sent"] = await send_waiting(conn, queue)
 
     async def handle(invoice_id: str) -> None:
@@ -54,8 +64,15 @@ async def main() -> None:
             elif a.what == "replay":
                 print("put back on the queue:", await queue.replay(a.invoice_id))
             else:
-                async with connect(s, credential) as conn:
-                    print(dict(await one_pass(conn, queue, date.today())))
+                telemetry.setup("ap-worker")
+                llm = open_llm(s)
+                try:
+                    async with connect(s, credential) as conn:
+                        done = await one_pass(conn, queue, date.today(), Models(llm, s.deployment))
+                    print(dict(done))
+                finally:
+                    await llm.close()
+                    telemetry.flush()
         finally:
             await queue.close()
 

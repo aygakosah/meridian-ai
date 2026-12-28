@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS ap.invoices (
     CONSTRAINT large_needs_approval CHECK (
         status NOT IN ('ready_to_post', 'posted') OR net <= 5000 OR approved_by IS NOT NULL)
 );
+-- What was read from the PDF, so a held invoice can be checked again without paying to read it twice.
+ALTER TABLE ap.invoices ADD COLUMN IF NOT EXISTS extracted jsonb;
 CREATE INDEX IF NOT EXISTS invoices_number ON ap.invoices (supplier_id, number_key);
 CREATE INDEX IF NOT EXISTS invoices_amount ON ap.invoices (supplier_id, net);
 CREATE INDEX IF NOT EXISTS invoices_status ON ap.invoices (status);

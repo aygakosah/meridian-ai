@@ -101,14 +101,16 @@ async def intake(
             "sites": sites,
             "raised": sorted({po.raised_by for po in pos}),
             "role": role,
+            "read": Jsonb(inv.model_dump(mode="json")),
             "by": add_working_days(as_of, rules.approval_working_days) if role else None,
         }
         await conn.execute(
             """INSERT INTO ap.invoices (invoice_id, supplier_id, invoice_number, number_key, net,
                    invoice_date, due_date, first_seen, status, recheck_until, site_ids, raised_by,
-                   approver_role, approval_due)
+                   approver_role, approval_due, extracted)
                VALUES (%(id)s, %(supplier)s, %(number)s, %(key)s, %(net)s, %(dated)s, %(due)s,
-                   %(seen)s, %(status)s, %(recheck)s, %(sites)s, %(raised)s, %(role)s, %(by)s)
+                   %(seen)s, %(status)s, %(recheck)s, %(sites)s, %(raised)s, %(role)s, %(by)s,
+                   %(read)s)
                ON CONFLICT (invoice_id) DO UPDATE SET
                    supplier_id = excluded.supplier_id, invoice_number = excluded.invoice_number,
                    number_key = excluded.number_key, net = excluded.net,
@@ -116,6 +118,7 @@ async def intake(
                    status = excluded.status, recheck_until = excluded.recheck_until,
                    site_ids = excluded.site_ids, raised_by = excluded.raised_by,
                    approver_role = excluded.approver_role, approval_due = excluded.approval_due,
+                   extracted = excluded.extracted,
                    note = NULL""",
             values,
         )
@@ -146,7 +149,7 @@ async def save_note(conn: Conn, invoice_id: str, result: NoteResult) -> bool:
 # --- approval ---------------------------------------------------------------------------------
 
 
-async def _why_not(conn: Conn, inv: dict[str, Any], oid: str) -> str | None:
+async def why_not(conn: Conn, inv: dict[str, Any], oid: str) -> str | None:
     """The reason this person may not decide on this invoice, or None if they may."""
     if inv["status"] != "awaiting_approval":
         return f"This invoice is not waiting for approval (it is {inv['status']})."
@@ -173,9 +176,9 @@ async def decide(conn: Conn, invoice_id: str, oid: str, approve: bool, reason: s
         inv = await row(
             conn, "SELECT * FROM ap.invoices WHERE invoice_id = %s FOR UPDATE", invoice_id
         )
-        why_not = await _why_not(conn, inv, oid) if inv else "There is no such invoice."
-        if why_not:
-            await log(conn, invoice_id, oid, "refused", detail=why_not)
+        refusal = await why_not(conn, inv, oid) if inv else "There is no such invoice."
+        if refusal:
+            await log(conn, invoice_id, oid, "refused", detail=refusal)
         else:
             assert inv
             status = "ready_to_post" if approve else "rejected"
@@ -187,8 +190,8 @@ async def decide(conn: Conn, invoice_id: str, oid: str, approve: bool, reason: s
                 await queue_for_posting(conn, invoice_id)
             action = "approved" if approve else "rejected"
             await log(conn, invoice_id, oid, action, inv["status"], status, reason)
-    if why_not:  # raised after the transaction, so the refusal is saved, not rolled back
-        raise Refused(why_not)
+    if refusal:  # raised after the transaction, so the refusal is saved, not rolled back
+        raise Refused(refusal)
     return status
 
 
@@ -196,7 +199,7 @@ async def waiting_for(conn: Conn, oid: str) -> list[dict[str, Any]]:
     """What this person can decide now, oldest first."""
     q = "SELECT * FROM ap.invoices WHERE status = 'awaiting_approval' ORDER BY seq"
     found = await rows(conn, q)
-    return [i for i in found if await _why_not(conn, i, oid) is None]
+    return [i for i in found if await why_not(conn, i, oid) is None]
 
 
 async def escalate(conn: Conn, as_of: date) -> list[str]:
