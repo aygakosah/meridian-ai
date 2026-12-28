@@ -39,11 +39,13 @@ To get invoices to add, run `uv run python -m data.ap.generate --anchor <date th
 - Clear an invoice that has a problem. The service has no rule yet for who may override a failed check.
 - Load another company's orders.
 
-## First deployment
+## First deployment (done for dev on 28 December 2026)
 
 1. `az provider register --namespace Microsoft.Web` (once per subscription)
 2. `terraform apply` in `infra/envs/dev`
 3. `gh variable set WEB_CONFIG --body "$(terraform output -raw web_config)"`
 4. Run the `deploy-web` workflow. Later merges deploy on their own.
+
+Two things went wrong the first time. Azure refused new customers in West Europe, and a custom role can't be stored on a single website, only on a resource group or higher. `terraform plan` shows neither. `az deployment group validate` caught the region refusal without creating anything.
 
 Cost: £0 (Static Web Apps Free plan).
